@@ -156,7 +156,7 @@
         "blue",
         "white"
       ],
-      "posX": 280,
+      "posX": 360,
       "posY": -240,
       "manufacturer": "Generico",
       "model": "ParLed Deluxe",
@@ -230,7 +230,7 @@
         "blue",
         ""
       ],
-      "posX": 360,
+      "posX": 280,
       "posY": -240,
       "manufacturer": "Generico",
       "model": "ParLed Deluxe",
@@ -1173,6 +1173,50 @@
               "tilt_invert": false
             }
           }
+        },
+        "X": {
+          "name": "green_static",
+          "color": "#00aa00",
+          "channels": {
+            "1": 255,
+            "6": 255,
+            "7": 0,
+            "12": 255,
+            "14": 255,
+            "15": 0,
+            "20": 255,
+            "22": 255,
+            "23": 0,
+            "33": 255,
+            "36": 255,
+            "38": 255,
+            "39": 0,
+            "49": 255,
+            "52": 255,
+            "54": 255,
+            "55": 0,
+            "60": 255,
+            "62": 255,
+            "63": 0,
+            "68": 255,
+            "70": 255,
+            "71": 0,
+            "74": 255,
+            "79": 255,
+            "80": 0,
+            "132": 111,
+            "134": 143,
+            "212": 127,
+            "214": 143
+          },
+          "customFunctions": {
+            "fixture_1780805067518_moving_head_beam_1": {
+              "tilt_invert": false
+            },
+            "fixture_1780805067518_moving_head_beam_2": {
+              "tilt_invert": false
+            }
+          }
         }
       }
     },
@@ -1947,6 +1991,30 @@
       "description": "",
       "tags": [],
       "color": "#aa00aa"
+    },
+    "parled-amarelo-aleatorio-lento": {
+      "id": "parled-amarelo-aleatorio-lento",
+      "entry": "parled-amarelo-aleatorio-lento.js",
+      "label": "parled-amarelo-aleatorio-lento",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#cccc00"
+    },
+    "parled-azul-aleatorio-lento": {
+      "id": "parled-azul-aleatorio-lento",
+      "entry": "parled-azul-aleatorio-lento.js",
+      "label": "parled-azul-aleatorio-lento",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#003399"
     }
   },
   "scriptPages": {
@@ -1972,14 +2040,6 @@
             "type": "script",
             "id": "respiro-ribalta-lenta"
           },
-          "F12": {
-            "type": "script",
-            "id": "mov-desc-rib-reset"
-          },
-          "F2": {
-            "type": "script",
-            "id": "brut-full-baixo"
-          },
           "F6": {
             "type": "script",
             "id": "brut-pisca-cruz"
@@ -1987,10 +2047,6 @@
           "F3": {
             "type": "script",
             "id": "pisca-brut-chase"
-          },
-          "F4": {
-            "type": "script",
-            "id": "brut-pisca-combo"
           },
           "F7": {
             "type": "script",
@@ -2003,6 +2059,18 @@
           "F9": {
             "type": "script",
             "id": "strobo-parled-lateral-vermelho"
+          },
+          "F2": {
+            "type": "script",
+            "id": "brut-pisca-combo"
+          },
+          "F4": {
+            "type": "script",
+            "id": "brut-full-baixo"
+          },
+          "F12": {
+            "type": "script",
+            "id": "parled-azul-aleatorio-lento"
           }
         }
       },
@@ -2054,6 +2122,10 @@
           "F11": {
             "type": "script",
             "id": "mov-desc-branco"
+          },
+          "F12": {
+            "type": "script",
+            "id": "parled-amarelo-aleatorio-lento"
           }
         }
       },
