@@ -47,21 +47,13 @@ function fb_ticksToSec(ticks) {
 // ── 2. IDs de fixture — ÚNICA fonte da verdade ────────────────────────────────
 // Copiados de shows/vp.show.json. Se um fixture for renomeado no show, corrija
 // AQUI (um lugar) e todos os scripts-fire seguem funcionando.
+// Fixtures desativados (enabled:false) NÃO entram aqui — identidade deles fica
+// só em /FixtureDesativados na raiz do projeto. Isso já excluiu Moving_Wosh,
+// ParLed_Deluxe_4, as 4 ribalta-rgb-static_* e o parLed1 de teste.
 const FB_ID = {
   // Moving Head Beam (par sincronizado — espelho esquerda/direita)
   MH1:  'fixture_1780805067518_moving_head_beam_1',
   MH2:  'fixture_1780805067518_moving_head_beam_2',
-
-  // Moving Wosh (cabeça CMY, modelo diferente dos beams)
-  WOSH: 'fixture_1780805067518_moving_wosh_01',
-
-  // Ribaltas RGB estáticas (enabled:false no show → getChannel = null)
-  RIB_STATIC: [
-    'fixture_1780805067518_ribalta_rgb_static_1',
-    'fixture_1780805067518_ribalta_rgb_static_2',
-    'fixture_1780805067518_ribalta_rgb_static_3',
-    'fixture_1780805067518_ribalta_rgb_static_4',
-  ],
 
   // Mini Bruts — nomes lógicos. DMX real: B01=400 B02=402 B03=401 B04=410.
   BRUT: {
@@ -74,22 +66,18 @@ const FB_ID = {
   // Fita LED (1 canal: dimmer)
   FITA: 'fixture_1780805067518_fita_led',
 
-  // PAR LEDs de produção (9 fixtures Deluxe). Layouts de canal variam entre eles;
-  // a resolução por alias devolve null no que não existir naquele modelo.
+  // PAR LEDs de produção (8 fixtures Deluxe ativos). Layouts de canal variam
+  // entre eles; a resolução por alias devolve null no que não existir naquele modelo.
   PAR: [
     'fixture_1780805067518_parled_deluxe_1',
     'fixture_1780805067518_parled_deluxe_2',
     'fixture_1780805067518_parled_deluxe_3',
-    'fixture_1780805067518_parled_deluxe_4',
     'fixture_1780805067518_parled_deluxe_5',
     'fixture_1780805067518_parled_deluxe_6',
     'fixture_1780805067518_parled_deluxe_7',
     'fixture_1780805067518_parled_deluxe_8',
     'fixture_1780805067518_parled_deluxe_9',
   ],
-
-  // PAR de teste "casa" (parLed1). enabled:false em produção — ver modo.js.
-  PAR_TEST: 'fixture_1780805067518',
 };
 
 // Ordem FÍSICA dos bruts no palco (esquerda→direita real): B01→B03→B02→B04.
@@ -126,18 +114,6 @@ function fb_mh(id) {
   };
 }
 
-function fb_ribStatic(id) {
-  return {
-    id,
-    dimmer:  getChannel(id, 'dimmer'),
-    r:       getChannel(id, 'red'),
-    g:       getChannel(id, 'green'),
-    b:       getChannel(id, 'blue'),
-    strobo:  getChannel(id, 'strobo'),
-    special: getChannel(id, 'special'),
-  };
-}
-
 function fb_brut(id) {
   return { id, dimmer: getChannel(id, 'dimmer') };
 }
@@ -160,30 +136,11 @@ function fb_fita() {
   return getChannel(FB_ID.FITA, 'dimmer');
 }
 
-function fb_wosh() {
-  const id = FB_ID.WOSH;
-  return {
-    id,
-    pan:     getChannel(id, 'pan'),
-    tilt:    getChannel(id, 'tilt'),
-    speed:   getChannel(id, 'pan_tilt_speed'),
-    strobo:  getChannel(id, 'strobo'),
-    color:   getChannel(id, 'color_wheel'),
-    cyan:    getChannel(id, 'cyan'),
-    magenta: getChannel(id, 'magenta'),
-    yellow:  getChannel(id, 'yellow'),
-    zoom:    getChannel(id, 'zoom'),
-    panFine: getChannel(id, 'pan_fine'),
-    tiltFine:getChannel(id, 'tilt_fine'),
-  };
-}
-
 
 // ── 5. Grupos resolvidos (coleções prontas) ───────────────────────────────────
-function fb_allMH()        { return [fb_mh(FB_ID.MH1), fb_mh(FB_ID.MH2)]; }
-function fb_allBrut()      { return FB_BRUT_STAGE.map(fb_brut); } // ORDEM FÍSICA
-function fb_allPar()       { return FB_ID.PAR.map(fb_par); }
-function fb_allRibStatic() { return FB_ID.RIB_STATIC.map(fb_ribStatic); }
+function fb_allMH()   { return [fb_mh(FB_ID.MH1), fb_mh(FB_ID.MH2)]; }
+function fb_allBrut() { return FB_BRUT_STAGE.map(fb_brut); } // ORDEM FÍSICA
+function fb_allPar()  { return FB_ID.PAR.map(fb_par); }
 
 
 // ── 6. Presets de rig (valores medidos — portados de mov-preset.js) ───────────
@@ -263,22 +220,6 @@ function fb_mhColorWake(mh) {
   if (mh.color !== null && mh.color !== undefined) {
     SetChannel(mh.color, 1);
     SetChannel(mh.color, 0);
-  }
-}
-
-
-// ── 9. Ribaltas RGB estáticas ─────────────────────────────────────────────────
-const FB_RIB_STATIC_DIM_WASH = 220;
-
-function fb_ribStaticApply(list, r, g, b, dim) {
-  const d = dim === undefined ? FB_RIB_STATIC_DIM_WASH : dim;
-  for (const rib of list) {
-    fb_set(rib.special, 0);
-    fb_set(rib.strobo, 0);
-    fb_set(rib.dimmer, d);
-    fb_set(rib.r, r);
-    fb_set(rib.g, g);
-    fb_set(rib.b, b);
   }
 }
 

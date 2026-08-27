@@ -10,11 +10,19 @@ import {
   getScriptsForPage,
 } from '../store/scriptPagesSelectors.js';
 import ScriptClassificationBadges from '../components/ScriptClassificationBadges.jsx';
+import LeftFunctionPanel, {
+  LEFT_PANEL_MAX_WIDTH,
+  LEFT_PANEL_MIN_WIDTH,
+} from '../components/LeftFunctionPanel.jsx';
+import { FUNCTION_BUTTON_KINDS, FUNCTION_GROUPS, findFunctionButtonByShortcut } from '../functionButtons.js';
 import theme, { getContrastTextColor, getPaletteSelectionBorder, normalizeHexColor, resolvePaletteColor } from '../theme.js';
 
 const SCENE_KEYS = ['A','S','D','F','G','H','J','K','L','Z','X','C','V'];
 const RIGHT_PANEL_MIN_WIDTH = 260;
 const RIGHT_PANEL_MAX_WIDTH = 640;
+// Largura de abertura dos DOIS painéis laterais — os dois nascem do mesmo
+// tamanho de propósito. Alterar aqui move os dois juntos.
+const PANEL_DEFAULT_WIDTH = 320;
 const DESK_MIN_WIDTH = 360;
 const MAX_PAGE = 10;
 const COLOR_PALETTE = theme.colors.scenePalette;
@@ -318,6 +326,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
   const [blackoutActive, setBlackoutActive] = useState(false);
   const [viewer3DActive, setViewer3DActive] = useState(false);
   const [artNetFrozen, setArtNetFrozen] = useState(false);
+  const [dmxBridgeResetting, setDmxBridgeResetting] = useState(false);
   const [toast, setToast] = useState(null); // string | null
   const [exitModalOpen, setExitModalOpen] = useState(false);
   const [exitSaving, setExitSaving] = useState(false);
@@ -429,6 +438,27 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
     }
   }
 
+  async function handleResetDmxBridge() {
+    // Botão "RESETAR PONTE DMX": reinicia o olad (Linux) quando o VP Light está
+    // rodando normal, o SL3000 aparenta conectado (LED verde), mas nenhuma luz
+    // física responde no palco. Causa raiz documentada em
+    // docs/relatorios/2026-08-12-incidente-sl3000-sem-luz-olad-artnet.md
+    if (dmxBridgeResetting) return;
+    setDmxBridgeResetting(true);
+    setToast('Reiniciando ponte Art-Net → USB (olad)...');
+    try {
+      if (!window.vp?.resetDmxBridge) throw new Error('window.vp.resetDmxBridge indisponível (reinicie o app após mudar o preload)');
+      const res = await window.vp.resetDmxBridge();
+      setToast(res?.message || (res?.ok ? 'Ponte DMX reiniciada.' : 'Falha ao reiniciar a ponte DMX.'));
+    } catch (err) {
+      console.error('[vp] resetDmxBridge falhou:', err);
+      setToast(`Erro ao reiniciar a ponte DMX: ${err.message}`);
+    } finally {
+      setDmxBridgeResetting(false);
+      setTimeout(() => setToast(null), 6000);
+    }
+  }
+
   function handleDeselectScene() {
     // Botão/atalho "SEM CENA": desmarca TODAS as cenas ativas sem tocar nos scripts.
     // Não passa por toggleScene (que tem a regra "sempre uma cena ativa") — chama
@@ -470,10 +500,14 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
   const [conflicts, setConflicts] = useState([]);
   const [conflictModalOpen, setConflictModalOpen] = useState(false);
   const [conflictAcknowledged, setConflictAcknowledged] = useState(false);
-  const [rightPanelWidth, setRightPanelWidth] = useState(320);
+  const [rightPanelWidth, setRightPanelWidth] = useState(PANEL_DEFAULT_WIDTH);
   const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false);
   const [rightPanelResize, setRightPanelResize] = useState(null); // { startX, startWidth }
   const savedRightPanelWidthRef = useRef(null);
+  const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(false);
+  const [leftPanelWidth, setLeftPanelWidth] = useState(PANEL_DEFAULT_WIDTH);
+  const [leftPanelResize, setLeftPanelResize] = useState(null); // { startX, startWidth }
+  const savedLeftPanelWidthRef = useRef(null);
   const [customFunctionMenuFixtureId, setCustomFunctionMenuFixtureId] = useState(null);
   const [activeCustomFunctionByFixture, setActiveCustomFunctionByFixture] = useState({});
   const [speedMultiplierByFixture, setSpeedMultiplierByFixture] = useState({});
@@ -509,6 +543,38 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
     setRightPanelResize(null);
   }
 
+  // Painel esquerdo (Funções) — mesmo mecanismo do direito, espelhado.
+  // O teto reserva a mesa (DESK_MIN_WIDTH) e um painel direito mínimo, para que
+  // arrastar a esquerda nunca esmague as outras duas colunas.
+  function clampLeftPanelWidth(width) {
+    const viewportMax = Math.max(
+      LEFT_PANEL_MIN_WIDTH,
+      window.innerWidth - DESK_MIN_WIDTH - RIGHT_PANEL_MIN_WIDTH
+    );
+    const maxWidth = Math.min(LEFT_PANEL_MAX_WIDTH, viewportMax);
+    return Math.min(maxWidth, Math.max(LEFT_PANEL_MIN_WIDTH, width));
+  }
+
+  function handleLeftPanelResizeStart(e) {
+    if (leftPanelCollapsed) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setLeftPanelResize({ startX: e.clientX, startWidth: leftPanelWidth });
+  }
+
+  function handleToggleLeftPanelCollapsed() {
+    if (leftPanelCollapsed) {
+      if (savedLeftPanelWidthRef.current != null) {
+        setLeftPanelWidth(clampLeftPanelWidth(savedLeftPanelWidthRef.current));
+      }
+      setLeftPanelCollapsed(false);
+      return;
+    }
+    savedLeftPanelWidthRef.current = leftPanelWidth;
+    setLeftPanelCollapsed(true);
+    setLeftPanelResize(null);
+  }
+
   function handleTestPanelMouseDown(e) {
     const rect = e.currentTarget.parentElement.getBoundingClientRect();
     setTestPanelDrag({ offsetX: e.clientX - rect.left, offsetY: e.clientY - rect.top });
@@ -541,10 +607,41 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
   }, [rightPanelResize]);
 
   useEffect(() => {
-    function handleResize() {
-      setRightPanelWidth(width => clampRightPanelWidth(width));
+    if (!leftPanelResize) return;
+    const previousCursor = document.body.style.cursor;
+    const previousUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    function handleMove(e) {
+      // Alça na borda DIREITA do painel: arrastar pra direita aumenta.
+      const nextWidth = leftPanelResize.startWidth + (e.clientX - leftPanelResize.startX);
+      setLeftPanelWidth(clampLeftPanelWidth(nextWidth));
     }
 
+    function handleUp() {
+      setLeftPanelResize(null);
+    }
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    return () => {
+      document.body.style.cursor = previousCursor;
+      document.body.style.userSelect = previousUserSelect;
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+    };
+  }, [leftPanelResize]);
+
+  useEffect(() => {
+    function handleResize() {
+      setRightPanelWidth(width => clampRightPanelWidth(width));
+      setLeftPanelWidth(width => clampLeftPanelWidth(width));
+    }
+
+    // Também na montagem: os dois painéis abrem em PANEL_DEFAULT_WIDTH, que em
+    // tela estreita não caberia junto com a mesa.
+    handleResize();
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -676,6 +773,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
   const [scriptPageMenu, setScriptPageMenu] = useState(null); // { x, y, pageId }
   const [createModal, setCreateModal] = useState(null); // { fkey, pageId }
   const [existingScriptsModal, setExistingScriptsModal] = useState(null); // { fkey, pageId }
+  const [libraryManagerOpen, setLibraryManagerOpen] = useState(false);
   const [scriptName, setScriptName] = useState('');
   const [existingScripts, setExistingScripts] = useState([]);
   const [selectedExisting, setSelectedExisting] = useState(null);
@@ -738,7 +836,36 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
     }),
     [scriptListPages, scriptLibrarySnapshot]
   );
+  // Lista de scripts F1-F12 rodando agora, de qualquer página de scripts —
+  // mostrada no topo pra não depender de navegar pelas 3 fileiras pra ver o que
+  // está ativo.
+  const runningScriptsList = useMemo(
+    () => (scriptLibrarySnapshot.registered || []).filter(entry => entry.running),
+    [scriptLibrarySnapshot]
+  );
   const erroredScriptIdsRef = useRef(new Set());
+
+  // ── BOTÕES DE FUNÇÃO (painel esquerdo) ──────────────────────────────────────
+  // Scripts registrados na biblioteca e scripts rodando agora, indexados por id.
+  // Os botões de função não ocupam slot F1–F12: são ligados por id direto.
+  const registeredScriptIds = useMemo(
+    () => new Set((scriptLibrarySnapshot.registered || []).map(entry => entry.id)),
+    [scriptLibrarySnapshot]
+  );
+  const runningScriptIds = useMemo(
+    () => new Set((scriptLibrarySnapshot.registered || []).filter(entry => entry.running).map(entry => entry.id)),
+    [scriptLibrarySnapshot]
+  );
+
+  const isFunctionButtonActive = useCallback((button) => {
+    if (button.kind === FUNCTION_BUTTON_KINDS.SCRIPT) return runningScriptIds.has(button.scriptId);
+    return false;
+  }, [runningScriptIds]);
+
+  const isFunctionButtonAvailable = useCallback((button) => {
+    if (button.kind === FUNCTION_BUTTON_KINDS.SCRIPT) return registeredScriptIds.has(button.scriptId);
+    return true;
+  }, [registeredScriptIds]);
 
   useEffect(() => {
     const ERROR_STATUSES = ['compile-error', 'onstart-error', 'reload-error', 'missing-file'];
@@ -930,6 +1057,33 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
     }
   }
 
+  /**
+   * Aciona um botão de função do painel esquerdo. Despacha por `kind` — um tipo
+   * novo (strobo, macro, preset de pan/tilt…) entra como mais um case aqui, sem
+   * mexer no LeftFunctionPanel.
+   */
+  async function handleActivateFunctionButton(button) {
+    if (button.kind !== FUNCTION_BUTTON_KINDS.SCRIPT) {
+      console.warn('[vp] botão de função com kind não tratado:', button.kind, button.id);
+      return;
+    }
+    let result;
+    try {
+      result = await window.vp.toggleScriptById(button.scriptId, { override: !!button.layerOverride });
+    } catch (e) {
+      console.error('[vp] toggleScriptById IPC error:', button.scriptId, e);
+      return;
+    }
+    if (!result?.ok) {
+      const msg = result?.error || 'erro desconhecido';
+      console.warn('[vp] botão de função falhou:', button.id, msg);
+      setToast(`Função "${button.label}": ${msg}`);
+      setTimeout(() => setToast(null), 4000);
+      return;
+    }
+    if (!result.running) resolveUniverseState(activeScenes);
+  }
+
   async function handleCreateScript() {
     if (!scriptName.trim() || !createModal) return;
     const finalGroups = FIXTURE_GROUPS
@@ -947,6 +1101,24 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
     const scriptId = getPageScripts(pageId)[fkey]?.scriptId;
     if (scriptId) await unassignScript(scriptId);
     setScriptMenu(null);
+  }
+
+  // "Limpar"/"Desassociar" só tiram o script do F-key (scriptLibrary:unassign) — a
+  // entrada continua registrada na biblioteca pra sempre, mesmo órfã (sem slot) ou
+  // com o arquivo .js apagado do disco. Isso apaga a entrada de verdade.
+  async function handleRemoveLibraryEntry(entry) {
+    if (!entry) return;
+    if (entry.running) {
+      window.alert(`"${entry.label || entry.id}" está em execução — pare o script antes de remover da biblioteca.`);
+      return;
+    }
+    const confirmed = window.confirm(
+      `Remover "${entry.label || entry.id}" da biblioteca de scripts?\n\n` +
+      `Isso não apaga o arquivo .js do disco, só a entrada registrada (e a associação a qualquer F-key, se houver). Não pode ser desfeito pela interface.`
+    );
+    if (!confirmed) return;
+    const result = await window.vp.scriptLibraryRemove(entry.id);
+    if (!result?.ok) window.alert(result?.error || 'Falha ao remover script da biblioteca.');
   }
 
   async function handleTogglePageScript(sceneKey) {
@@ -1190,13 +1362,14 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
       if (saveModal)         { setSaveModal(null); return; }
       if (createModal)            { setCreateModal(null); setScriptName(''); setScriptColor(DEFAULT_SCRIPT_COLOR); setSelectedGroups(new Set()); setSelectedFixtures(new Set()); return; }
       if (existingScriptsModal)   { setExistingScriptsModal(null); setSelectedExisting(null); setScriptColor(DEFAULT_SCRIPT_COLOR); return; }
+      if (libraryManagerOpen) { setLibraryManagerOpen(false); return; }
       if (contextMenu)       { setContextMenu(null); return; }
       if (scriptMenu)        { setScriptMenu(null); return; }
       if (scriptPageMenu)    { setScriptPageMenu(null); return; }
     }
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [exitModalOpen, moveModal, sceneMoveModal, sceneScriptModal, saveModal, createModal, existingScriptsModal, contextMenu, scriptMenu, scriptPageMenu]);
+  }, [exitModalOpen, moveModal, sceneMoveModal, sceneScriptModal, saveModal, createModal, existingScriptsModal, libraryManagerOpen, contextMenu, scriptMenu, scriptPageMenu]);
 
   const scenes = (pages[currentPageId] || {}).scenes || {};
 
@@ -1211,9 +1384,11 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
 
     if (isEditableTarget) return;
     if (e.repeat) return;
-    // 1/2/3 escolhem qual lista de scripts (F1–F12) fica "em uso" — não trocam mais página de cena.
+    // Ctrl+1/2/3 escolhem qual lista de scripts (F1–F12) fica "em uso". Antes era
+    // 1/2/3 puro, mas os números passaram a ser dos botões de função do painel
+    // esquerdo; o dígito continua o mesmo, só ganhou Ctrl.
     // Só funciona com o modo de lista ligado (botão de cadeado ao lado do ⇅).
-    if (!e.ctrlKey && !e.altKey && !e.metaKey && /^[123]$/.test(e.key)) {
+    if (e.ctrlKey && !e.altKey && !e.metaKey && /^[123]$/.test(e.key)) {
       if (scriptListModeEnabled) {
         const listIndex = Number(e.key) - 1;
         if (scriptListPages[listIndex]) {
@@ -1223,11 +1398,20 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
       }
       return;
     }
-    if (!e.ctrlKey && !e.altKey && !e.metaKey && /^[04-9]$/.test(e.key)) {
-      const pageId = e.key === '0' ? '10' : e.key;
-      if (pageId !== currentPageId && pages[pageId]) {
+    // Página de cena: PageUp/PageDown (mesmos botões PgUp/PgDw da barra inferior).
+    // Antes era 0 e 4–9; esses números agora pertencem ao painel esquerdo.
+    if (!e.ctrlKey && !e.altKey && !e.metaKey && (e.key === 'PageUp' || e.key === 'PageDown')) {
+      e.preventDefault();
+      if (e.key === 'PageUp') pgUp(); else pgDw();
+      return;
+    }
+    // Teclas 1–9: reservadas para os botões de função do painel esquerdo.
+    // Um dígito sem botão associado não faz nada (não cai para outro atalho).
+    if (!e.ctrlKey && !e.altKey && !e.metaKey && /^[1-9]$/.test(e.key)) {
+      const functionButton = findFunctionButtonByShortcut(e.key);
+      if (functionButton) {
         e.preventDefault();
-        setCurrentPage(pageId);
+        handleActivateFunctionButton(functionButton);
       }
       return;
     }
@@ -1237,7 +1421,19 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
       else { handleActivateScene(key); }
       return;
     }
+    // Botões de função com atalho que não seja dígito (nenhum hoje, mas o painel
+    // aceita — ver FORBIDDEN_SHORTCUTS em src/functionButtons.js).
+    if (!e.ctrlKey && !e.altKey && !e.metaKey) {
+      const functionButton = findFunctionButtonByShortcut(key);
+      if (functionButton) {
+        e.preventDefault();
+        handleActivateFunctionButton(functionButton);
+        return;
+      }
+    }
+    if (e.code === 'Space' && e.ctrlKey) { e.preventDefault(); handleToggleArtNetFreeze(); return; }
     if (e.code === 'Space') { e.preventDefault(); handleBlackout(); return; }
+    if (e.key === '+') { e.preventDefault(); handleToggleArtNetFreeze(); return; }
     if (key === 'Q') { e.preventDefault(); handleDeselectScene(); return; }
     if (FKEYS.includes(key)) {
       e.preventDefault();
@@ -1247,7 +1443,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
       }
       return;
     }
-  }, [currentPageId, handleActivateScene, handleBlackout, handleDeselectScene, handleToggleScript, pages, setCurrentPage, scriptListPages, activeScriptListIndex, scriptListModeEnabled]);
+  }, [currentPageNumber, handleActivateScene, handleActivateFunctionButton, handleBlackout, handleDeselectScene, handleToggleArtNetFreeze, handleToggleScript, setCurrentPage, scriptListPages, activeScriptListIndex, scriptListModeEnabled]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKey);
@@ -1660,7 +1856,29 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
         <TopBtn onClick={onOpenFixtures}>Aparelhos</TopBtn>
         <TopBtn onClick={onOpenPainel}>Painel de Operação</TopBtn>
         <TopBtn onClick={() => setTestPanelOpen(true)} disabled={!selectedFixture}>Painel de Teste</TopBtn>
-        <div style={{ flex:1 }} />
+        <div style={{ flex:1, display:'flex', alignItems:'center', gap:6, overflowX:'auto', minWidth:0, padding:'0 6px' }}>
+          {runningScriptsList.map(entry => (
+            <span
+              key={entry.id}
+              title={`${entry.label || entry.id} — rodando em ${entry.associatedSlot || '?'} (${entry.associatedPageId || '?'})`}
+              style={{
+                flexShrink:0,
+                display:'flex', alignItems:'center', gap:4,
+                background:theme.colors.scriptRunning,
+                color:'#000000',
+                fontFamily:'Arial, Helvetica, sans-serif',
+                fontSize:11, fontWeight:700,
+                padding:'3px 8px',
+                borderRadius:0,
+                whiteSpace:'nowrap',
+              }}
+            >
+              <span>{entry.associatedSlot || '?'}</span>
+              <span style={{ opacity:0.6 }}>·</span>
+              <span>{entry.label || entry.id}</span>
+            </span>
+          ))}
+        </div>
         {conflicts.length > 0 && !conflictAcknowledged && (
           <TopBtn onClick={() => setConflictModalOpen(true)} danger active>
             ⚠ {conflicts.length} conflito{conflicts.length !== 1 ? 's' : ''}
@@ -1669,7 +1887,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
         <TopBtn onClick={handleOpen3DViewer} active={viewer3DActive}>
           {viewer3DActive ? '3D (aberto)' : '3D'}
         </TopBtn>
-        <TopBtn onClick={handleToggleArtNetFreeze} active={artNetFrozen} danger={artNetFrozen} title="Congela o envio Art-Net para o palco. O viewer 3D continua funcionando normalmente.">
+        <TopBtn onClick={handleToggleArtNetFreeze} active={artNetFrozen} danger={artNetFrozen} title="Congela o envio Art-Net para o palco. O viewer 3D continua funcionando normalmente. (Ctrl+Espaço ou +)">
           {artNetFrozen ? '❄ PALCO CONGELADO' : '❄ CONGELAR PALCO'}
         </TopBtn>
         <TopBtn onClick={handleDeselectScene} active={activeScenes.length === 0} title="Desmarcar cena (Q)">
@@ -1678,10 +1896,32 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
         <TopBtn onClick={handleBlackout} danger active={blackoutActive}>
           {blackoutActive ? 'BLACKOUT ON' : 'BLACKOUT'}
         </TopBtn>
+        <TopBtn
+          onClick={handleResetDmxBridge}
+          disabled={dmxBridgeResetting}
+          active={dmxBridgeResetting}
+          title="Reinicia a ponte Art-Net → USB (olad). Use quando o VP Light está rodando normal, o SL3000 parece conectado (LED verde), mas nenhuma luz física responde no palco."
+        >
+          {dmxBridgeResetting ? '⏳ Reiniciando ponte…' : '🔌 Resetar ponte DMX'}
+        </TopBtn>
       </div>
 
       {/* CORPO */}
       <div style={{ flex:1, display:'flex', overflow:'hidden', background:'#000000' }}>
+
+        {/* PAINEL ESQUERDO: FUNÇÕES — botões avulsos, fora do esquema F1–F12.
+            Conteúdo definido em src/functionButtons.js. */}
+        <LeftFunctionPanel
+          groups={FUNCTION_GROUPS}
+          collapsed={leftPanelCollapsed}
+          onToggleCollapsed={handleToggleLeftPanelCollapsed}
+          width={leftPanelWidth}
+          resizing={!!leftPanelResize}
+          onResizeStart={handleLeftPanelResizeStart}
+          isActive={isFunctionButtonActive}
+          isAvailable={isFunctionButtonAvailable}
+          onActivate={handleActivateFunctionButton}
+        />
 
         {/* MESA DE APARELHOS */}
         <div style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', background:'#000000', color:'#ffffff', borderRight: rightPanelCollapsed ? 'none' : '1px solid #8db8b8' }}>
@@ -2567,9 +2807,9 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
       {/* CENAS — barra inferior */}
       <div style={{ display:'flex', alignItems:'stretch', gap:2, padding:2, background:'#000000', color:'#ffffff', borderTop:'1px solid #8db8b8', minHeight:58 }}>
         <div style={{ display:'flex', alignItems:'center', gap:4, minWidth:128, padding:'0 4px', background:'#24343a', color:'#ffffff', borderRight:'1px solid #5f8588', fontSize:12, fontFamily:'Arial, Helvetica, sans-serif' }}>
-          <PageBtn onClick={pgUp}>PgUp</PageBtn>
-          <span style={{ fontSize:16, fontWeight:700, color:'#ffffff', minWidth:24, textAlign:'center' }}>{currentPageNumber}</span>
-          <PageBtn onClick={pgDw}>PgDw</PageBtn>
+          <PageBtn onClick={pgUp} title="Página de cena anterior (tecla Page Up)">PgUp</PageBtn>
+          <span title="Página de cena atual — troque com Page Up / Page Down" style={{ fontSize:16, fontWeight:700, color:'#ffffff', minWidth:24, textAlign:'center' }}>{currentPageNumber}</span>
+          <PageBtn onClick={pgDw} title="Próxima página de cena (tecla Page Down)">PgDw</PageBtn>
         </div>
         <div style={{ width:1, alignSelf:'stretch', background:'#5f8588', margin:'0 4px' }} />
         {SCENE_KEYS.map(key => {
@@ -2581,7 +2821,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
           // rodando = borda forte teal (como cena ativa); presente = borda branca.
           const bg = ps ? theme.colors.bgDarker : (scene?.color || '#000000');
           const borderStyle = ps
-            ? (psRunning ? `3px solid ${theme.colors.borderStrong}` : `1px solid ${theme.colors.text}`)
+            ? (psRunning ? `4px solid ${theme.colors.scriptRunning}` : `1px solid ${theme.colors.text}`)
             : (isActive
               ? '3px solid #b7dede'
               : `1px solid ${scene && getContrastTextColor(bg) === '#000000' ? '#8db8b8' : (scene ? '#ffffff' : '#8db8b8')}`);
@@ -2623,7 +2863,8 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
 
       {/* F-KEYS — 3 fileiras simultâneas (lista 1, 2 e 3). O botão ⇅ troca qual trio de páginas
           está sendo mostrado; o cadeado abaixo dele liga/desliga o modo de "lista em uso"; os
-          botões numerados (ou o atalho de teclado 1/2/3) escolhem qual fileira recebe F1–F12. */}
+          botões numerados (ou o atalho de teclado Ctrl+1/2/3) escolhem qual fileira recebe F1–F12.
+          Os números puros 1–9 são dos botões de função do painel esquerdo. */}
       <div style={{ display:'flex', alignItems:'stretch', gap:4, padding:4, background:'#000000', color:'#ffffff', borderTop:'1px solid #5f8588' }}>
         <div style={{ flex:'0 0 28px', display:'flex', flexDirection:'column', gap:2 }}>
           <button
@@ -2656,6 +2897,17 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
           >
             {scriptListModeEnabled ? '🔒' : '🔓'}
           </button>
+          <button
+            onClick={() => setLibraryManagerOpen(true)}
+            title="Biblioteca de scripts — ver todas as entradas registradas e remover órfãs (arquivo apagado ou não mais usada em nenhum F-key)"
+            style={{
+              flex:1, display:'flex', alignItems:'center', justifyContent:'center',
+              fontFamily:'Arial, Helvetica, sans-serif', fontSize:14, fontWeight:700, borderRadius:0, cursor:'pointer',
+              boxSizing:'border-box', background:'#1a1a1a', border:'1px solid #333', color:'#ffffff',
+            }}
+          >
+            🗂
+          </button>
         </div>
         <div style={{ flex:'0 0 24px', display:'flex', flexDirection:'column', gap:3 }}>
         {scriptFKeyDisplayRows.map(({ listIndex, page }) => {
@@ -2665,7 +2917,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
               key={page ? page.id : `empty-list-${listIndex}`}
               onClick={() => { if (page && scriptListModeEnabled) setActiveScriptListIndex(listIndex); }}
               disabled={!page || !scriptListModeEnabled}
-              title={`Lista ${listIndex + 1}${page ? ` — ${page.name}` : ''} (atalho: tecla ${listIndex + 1})${isListActive ? ' — em uso' : ''}${scriptListModeEnabled ? '' : ' — modo desligado'}`}
+              title={`Lista ${listIndex + 1}${page ? ` — ${page.name}` : ''} (atalho: Ctrl+${listIndex + 1})${isListActive ? ' — em uso' : ''}${scriptListModeEnabled ? '' : ' — modo desligado'}`}
               style={{
                 height:36, minHeight:36, display:'flex', alignItems:'center', justifyContent:'center',
                 fontFamily:'Arial, Helvetica, sans-serif', fontSize:12, fontWeight:700, borderRadius:0,
@@ -2689,7 +2941,10 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
                 const script = rowScripts[fkey];
                 const isRunning = script?.running;
                 const fKeyStyle = theme.components.fKeyButton;
-                const fKeyBg = script?.color || fKeyStyle.background;
+                // Rodando: preenche o botão inteiro de amarelo (em vez de só uma borda) —
+                // fica óbvio de longe qual script está ativo. Parado: volta pra cor normal
+                // do script (ou o cinza padrão do botão vazio).
+                const fKeyBg = isRunning ? theme.colors.scriptRunning : (script?.color || fKeyStyle.background);
                 const fKeyTextColor = getContrastTextColor(fKeyBg);
                 return (
                   <button
@@ -2711,7 +2966,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
                       boxSizing:'border-box',
                       cursor: page ? 'pointer' : 'default',
                       background: fKeyBg,
-                      border: isRunning ? `3px solid ${theme.colors.borderStrong}` : fKeyStyle.border,
+                      border: fKeyStyle.border,
                       color: fKeyTextColor,
                       boxShadow:'none',
                       outline:'none',
@@ -2719,7 +2974,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
                     }}
                   >
                     <span style={{ fontFamily:'Arial, Helvetica, sans-serif', fontSize:12, fontWeight:700, color:'inherit' }}>{fkey}</span>
-                    {script && <span style={{ fontFamily:'Arial, Helvetica, sans-serif', fontSize:10, fontWeight:400, overflow:'hidden', maxWidth:'100%', color:'inherit' }}>{script.name}</span>}
+                    {script && <span style={{ fontFamily:'Arial, Helvetica, sans-serif', fontSize:13, fontWeight:700, overflow:'hidden', maxWidth:'100%', color:'#000000' }}>{script.name}</span>}
                     <ScriptClassificationBadges script={script} />
                   </button>
                 );
@@ -3114,6 +3369,92 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
                 disabled={!canConfirmExistingScript}
                 style={{ minHeight:36, padding:'0 16px', borderRadius:4, fontFamily:theme.typography.fontFamily, fontSize:theme.typography.button.fontSize, fontWeight:theme.typography.button.fontWeight, cursor: canConfirmExistingScript ? 'pointer' : 'default', background: canConfirmExistingScript ? theme.colors.primary : 'rgba(0,0,0,.12)', color: canConfirmExistingScript ? '#ffffff' : theme.colors.textDisabled, border:'none', boxShadow: canConfirmExistingScript ? theme.elevation.z2 : 'none' }}
               >Confirmar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {libraryManagerOpen && (
+        <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.6)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:2000 }}>
+          <div style={{ background:theme.components.modal.background, border:theme.components.modal.border, borderRadius:theme.radius.none, width:520, fontFamily:theme.typography.fontFamily, color:theme.components.modal.color }}>
+
+            {/* Header */}
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', padding:'10px 14px', borderBottom:theme.borders.thin, background:theme.colors.panelDark }}>
+              <span style={{ fontSize:theme.typography.title.fontSize, fontWeight:theme.typography.title.fontWeight }}>
+                Biblioteca de Scripts
+              </span>
+              <button onClick={() => setLibraryManagerOpen(false)} style={{ background:'none', border:'none', color:theme.colors.text, fontSize:18, cursor:'pointer' }}>✕</button>
+            </div>
+
+            <div style={{ padding:'6px 14px', fontSize:11, color:theme.colors.textMuted, borderBottom:theme.borders.soft }}>
+              "Limpar"/"Desassociar" no F-key só tiram o script do slot — a entrada continua
+              aqui. Remova aqui pra apagar de vez uma entrada órfã (sem F-key associado e/ou
+              com o arquivo .js apagado do disco). Não apaga o arquivo, só o registro.
+            </div>
+
+            <div style={{ padding:'8px 14px', maxHeight:420, overflowY:'auto', display:'flex', flexDirection:'column', gap:4 }}>
+              {(scriptLibrarySnapshot.registered || []).length === 0 && (
+                <div style={{ fontSize:12, color:theme.colors.textMuted, padding:'8px 0' }}>Nenhum script registrado.</div>
+              )}
+              {(scriptLibrarySnapshot.registered || [])
+                .slice()
+                .sort((a, b) => (a.label || a.id).localeCompare(b.label || b.id))
+                .map(entry => {
+                  const slotInfo = entry.associatedPageId
+                    ? `${entry.associatedPageId} / ${entry.associatedSlot}`
+                    : 'não associado a nenhum F-key';
+                  const statusLabel = entry.running
+                    ? 'em execução'
+                    : entry.missingFile
+                      ? 'arquivo não encontrado'
+                      : (entry.lastError ? 'erro' : 'ok');
+                  const statusColor = entry.running
+                    ? theme.colors.scriptRunning
+                    : (entry.missingFile || entry.lastError) ? theme.colors.warn : theme.colors.textMuted;
+                  return (
+                    <div
+                      key={entry.id}
+                      style={{
+                        display:'flex', alignItems:'center', gap:8, padding:'7px 10px',
+                        background:theme.colors.bgDarker, border:`1px solid ${theme.colors.borderSoft}`,
+                      }}
+                    >
+                      <span style={{ width:10, height:10, flexShrink:0, background:entry.color || DEFAULT_SCRIPT_COLOR, border:theme.borders.soft }} />
+                      <div style={{ flex:1, minWidth:0 }}>
+                        <div style={{ fontSize:12, fontWeight:700, overflow:'hidden', whiteSpace:'nowrap', textOverflow:'ellipsis' }}>
+                          {entry.label || entry.id}
+                        </div>
+                        <div style={{ fontSize:10, color:theme.colors.textMuted, overflow:'hidden', whiteSpace:'nowrap', textOverflow:'ellipsis' }}>
+                          {entry.entry} · {slotInfo}
+                        </div>
+                      </div>
+                      <span style={{ fontSize:10, fontWeight:700, color:statusColor, flexShrink:0, textTransform:'uppercase' }}>
+                        {statusLabel}
+                      </span>
+                      <button
+                        onClick={() => handleRemoveLibraryEntry(entry)}
+                        disabled={entry.running}
+                        title={entry.running ? 'Pare o script antes de remover' : 'Remover da biblioteca'}
+                        style={{
+                          flexShrink:0, minHeight:28, padding:'0 10px', borderRadius:0, fontSize:11, fontWeight:700,
+                          cursor: entry.running ? 'default' : 'pointer',
+                          background: entry.running ? 'rgba(0,0,0,.12)' : theme.colors.danger,
+                          color: entry.running ? theme.colors.textDisabled : '#ffffff',
+                          border:'none', boxShadow:'none',
+                        }}
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+
+            <div style={{ display:'flex', justifyContent:'flex-end', padding:'10px 14px', borderTop:theme.borders.thin, background:theme.colors.panelDark }}>
+              <button
+                onClick={() => setLibraryManagerOpen(false)}
+                style={{ minHeight:36, padding:'0 16px', borderRadius:4, cursor:'pointer', fontFamily:theme.typography.fontFamily, fontSize:theme.typography.button.fontSize, fontWeight:theme.typography.button.fontWeight, background:'transparent', color:theme.colors.primary, border:'none', boxShadow:'none' }}
+              >Fechar</button>
             </div>
           </div>
         </div>
@@ -3569,9 +3910,9 @@ function TopBtn({ onClick, children, danger, disabled, active, accentActive }) {
   );
 }
 
-function PageBtn({ onClick, children }) {
+function PageBtn({ onClick, children, title }) {
   return (
-    <button onClick={onClick} style={{
+    <button onClick={onClick} title={title} style={{
       minHeight:36, padding:'0 16px', borderRadius:4, cursor:'pointer',
       fontFamily:theme.typography.fontFamily,
       fontSize:theme.typography.button.fontSize,

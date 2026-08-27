@@ -12,7 +12,7 @@ const MP_MH_GAP = 8;
 
 // Crossfade bem lento entre tons calmos (aproximação discreta — não há mixagem
 // contínua de cor no color_wheel, só posições fixas).
-const CORES = ['white', 'blue_light', 'purple_light'];
+const CORES = ['white', 'purple_light'];
 const COLOR_STAGE_TICKS = 380; // ~15.2s por cor
 
 const MH_SPEED_FRAC = 0.92; // bem lento

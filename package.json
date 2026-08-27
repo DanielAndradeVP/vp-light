@@ -13,6 +13,7 @@
     "setup:linux-icon": "node tools/setup-linux-desktop-icon.js",
     "setup:linux-app": "node tools/setup-linux-app.js",
     "setup:windows-app": "powershell -ExecutionPolicy Bypass -File tools/setup-windows-app.ps1",
+    "reset-dmx": "bash tools/reset-dmx.sh",
     "build": "vite build && electron-builder",
     "test": "vitest run"
   },
@@ -38,10 +39,15 @@
       "electron/**/*",
       "dist/**/*",
       "shows/**/*",
-      "scripts/**/*"
+      "scripts/**/*",
+      "assets/icons/**/*"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "assets/icons/icon.ico"
+    },
+    "linux": {
+      "icon": "assets/icons/icon.png"
     }
   }
 }

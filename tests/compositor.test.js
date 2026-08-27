@@ -265,3 +265,104 @@ describe('compositor - execução simultânea de camadas', () => {
     expect(errors[0].error).toEqual(expect.objectContaining({ message: 'erro monitorado' }));
   });
 });
+
+describe('compositor - camada de override (modificador)', () => {
+  beforeEach(() => {
+    compositor.clearMacros();
+    compositor.clearLayers();
+    compositor.setMacroStepErrorHandler(null);
+    compositor.setMergeMode('htp');
+    compositor.setSceneLock(new Uint8Array(512), {});
+    compositor.setDisabledChannelsProvider(() => new Set());
+    universe.setChannelOffsets({});
+    universe.blackout();
+  });
+
+  // Caso real: o strobo do moving em 255 significa "shutter aberto, sem estrobo".
+  // Sob HTP puro, os scripts de base que seguram 255 ganhariam sempre da camada
+  // de estrobo (40-100) e o botão de strobo não faria nada.
+  it('vence o HTP mesmo quando a camada normal escreve um valor maior', () => {
+    compositor.addLayer('base', createLayer({ 124: 255 }));
+    compositor.addLayer('strobo', { ...createLayer({ 124: 80 }), override: true });
+
+    compositor.renderFrame();
+
+    expect(universe.getUniverse()[123]).toBe(80);
+  });
+
+  it('vence também quando escreve um valor maior que o da camada normal', () => {
+    compositor.addLayer('base', createLayer({ 10: 20 }));
+    compositor.addLayer('mod', { ...createLayer({ 10: 200 }), override: true });
+
+    compositor.renderFrame();
+
+    expect(universe.getUniverse()[9]).toBe(200);
+  });
+
+  it('só manda nos canais que ela mesma toca — o resto segue no HTP normal', () => {
+    compositor.addLayer('base', createLayer({ 1: 255, 2: 128 }));
+    compositor.addLayer('mod', { ...createLayer({ 1: 40 }), override: true });
+
+    compositor.renderFrame();
+
+    expect(universe.getUniverse()[0]).toBe(40);  // canal tocado pelo override
+    expect(universe.getUniverse()[1]).toBe(128); // canal intocado: base manda
+  });
+
+  it('ao parar, o canal volta para a camada normal que continua rodando', () => {
+    compositor.addLayer('base', createLayer({ 124: 255 }));
+    compositor.addLayer('strobo', { ...createLayer({ 124: 80 }), override: true });
+    compositor.renderFrame();
+    expect(universe.getUniverse()[123]).toBe(80);
+
+    compositor.stopLayer('strobo');
+    compositor.renderFrame();
+
+    expect(universe.getUniverse()[123]).toBe(255);
+  });
+
+  it('entre dois overrides no mesmo canal vence o maior, não a ordem de entrada', () => {
+    compositor.addLayer('mod-a', { ...createLayer({ 5: 60 }), override: true });
+    compositor.addLayer('mod-b', { ...createLayer({ 5: 100 }), override: true });
+    compositor.renderFrame();
+    expect(universe.getUniverse()[4]).toBe(100);
+
+    compositor.clearLayers();
+    universe.blackout();
+
+    // Ordem invertida — mesmo resultado.
+    compositor.addLayer('mod-b', { ...createLayer({ 5: 100 }), override: true });
+    compositor.addLayer('mod-a', { ...createLayer({ 5: 60 }), override: true });
+    compositor.renderFrame();
+    expect(universe.getUniverse()[4]).toBe(100);
+  });
+
+  it('sem a flag, o comportamento segue exatamente o HTP de antes', () => {
+    compositor.addLayer('base', createLayer({ 124: 255 }));
+    compositor.addLayer('strobo', createLayer({ 124: 80 }));
+
+    compositor.renderFrame();
+
+    expect(universe.getUniverse()[123]).toBe(255);
+  });
+
+  it('respeita canal de fixture desabilitada, como qualquer outra camada', () => {
+    compositor.setDisabledChannelsProvider(() => new Set([7]));
+    compositor.addLayer('mod', { ...createLayer({ 7: 90 }), override: true });
+
+    compositor.renderFrame();
+
+    expect(universe.getUniverse()[6]).toBe(0);
+  });
+
+  it('respeita o scene-lock, que é aplicado depois da mescla', () => {
+    const mask = new Uint8Array(512);
+    mask[122] = 1; // canal 123
+    compositor.setSceneLock(mask, { 123: 50 });
+    compositor.addLayer('mod', { ...createLayer({ 123: 10 }), override: true });
+
+    compositor.renderFrame();
+
+    expect(universe.getUniverse()[122]).toBe(50);
+  });
+});

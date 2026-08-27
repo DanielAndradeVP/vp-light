@@ -240,8 +240,7 @@ describe('adapter semântico contra shows/vp.show.json real', () => {
     // Moving_Wosh e fixtureType 'moving_head' (nao 'moving_head_beam'), sem alias
     // "dimmer" nem "speed" literal (so "pan_tilt_speed") — os fallbacks de
     // moving_head_beam nao se aplicam. Comportamento correto: falhar de forma
-    // explicita, nao inventar um canal. Moving Wosh fica fora do nucleo do P0
-    // por decisao do projeto (nao bloqueia esta implementacao).
+    // explicita, nao inventar um canal.
     expect(adapter.setDimmer(deps, 'Moving_Wosh', 1).code).toBe('CAPABILITY_NOT_SUPPORTED');
     expect(adapter.setMovementSpeed(deps, 'Moving_Wosh', 0.5).code).toBe('CAPABILITY_NOT_SUPPORTED');
     expect(writes).toEqual([]);

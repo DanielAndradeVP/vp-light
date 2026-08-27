@@ -16,12 +16,11 @@ const PAR_STAGE = [
   'fixture_1780805067518_parled_deluxe_5',
   'fixture_1780805067518_parled_deluxe_7',
   'fixture_1780805067518_parled_deluxe_8',
-  'fixture_1780805067518_parled_deluxe_4',
   'fixture_1780805067518_parled_deluxe_9',
   'fixture_1780805067518_parled_deluxe_6', // ParLed_Deluxe_10
 ];
 
-const FLASH_TICKS = 3; // 120ms aceso
+const FLASH_TICKS = 1; // 40ms aceso
 const GAP_TICKS   = 1; // 40ms apagado antes de ir pro próximo
 const STEP_TICKS  = FLASH_TICKS + GAP_TICKS;
 

@@ -18,7 +18,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { update as updateParLed } from './fixtures/parled.js';
-import { update as updateMovingHeadBeam } from './fixtures/movinghead.js';
+import {
+  buildColorWheel as buildMovingHeadColorWheel,
+  update as updateMovingHeadBeam,
+} from './fixtures/movinghead.js';
 import { update as updateRibalta } from './fixtures/ribalta.js';
 import { update as updateMiniBrut } from './fixtures/minibrut.js';
 import { update as updateFitaLed } from './fixtures/fitaled.js';
@@ -162,8 +165,11 @@ const FIXTURE_LAYOUT = {
     // 4 bruts distribuídos de ponta a ponta na treliça da frente
     positions: [
       { fixtureId: 'fixture_1780805067518_mini_brut_01', name: 'Mini_Brut_01', x: -6.30 },
-      { fixtureId: 'fixture_1780805067518_mini_brut_02', name: 'Mini_Brut_02', x: -2.10 },
-      { fixtureId: 'fixture_1780805067518_mini_brut_03', name: 'Mini_Brut_03', x: 2.10 },
+      // Posição visual (x) do 02/03 invertida a pedido do Dan em 25-07-2026 —
+      // no 3D eles apareciam trocados em relação ao palco real. fixtureId e
+      // canais DMX (MINI_BRUT_CHANNELS) permanecem intocados, só a renderização.
+      { fixtureId: 'fixture_1780805067518_mini_brut_02', name: 'Mini_Brut_02', x: 2.10 },
+      { fixtureId: 'fixture_1780805067518_mini_brut_03', name: 'Mini_Brut_03', x: -2.10 },
       { fixtureId: 'fixture_1780805067518_mini_brut_04', name: 'Mini_Brut_04', x: 6.30 },
     ],
   },
@@ -889,6 +895,25 @@ const MOVING_HEAD_BEAM_CHANNELS = {
   fixture_1780805067518_moving_head_beam_2: { colorWheel: 203, fechoLampada: 205, pan: 212, tilt: 214 },
 };
 
+// Roda de cor de cada beam — cópia de shows/vp.show.json > fixtures[].adapters.color,
+// mesma convenção de hardcode-a-partir-do-show usada nos mapas de canal acima.
+// As DUAS RODAS SÃO DIFERENTES: a mesma posição DMX dá cor diferente em cada
+// beam (20 = verde no 1 e amarelo no 2; 40 = amarelo no 1 e verde no 2), e o
+// Beam 2 tem posições que o Beam 1 não tem (até 140). Por isso não existe uma
+// tabela única — o 3D pintava o Beam 2 com as cores do Beam 1 antes disso.
+const MOVING_HEAD_BEAM_COLOR_ADAPTERS = {
+  fixture_1780805067518_moving_head_beam_1: {
+    white: 0, red: 10, green: 20, blue_medio: 30, yellow: 40, purple_light: 50,
+    blue_light: 60, roxo_claro: 70, laranja_escuro: 80, blue_claro: 90,
+    laranja_claro: 110, amber: 120, magenta: 130,
+  },
+  fixture_1780805067518_moving_head_beam_2: {
+    white: 0, red: 10, yellow: 20, purple_medium: 30, green: 40, blue_dark: 50,
+    white_ice: 60, amber_1: 70, white_warm: 80, orange: 90, purple_dark: 100,
+    blue_light: 110, amber_2: 120, yellow_2: 130, purple_light: 140,
+  },
+};
+
 const RIBALTA_CHANNELS = {
   fixture_1780805067518_ribalta_1: {
     tilt: 258,
@@ -970,6 +995,7 @@ function buildFixtures() {
       );
 
       group.userData.channels = MOVING_HEAD_BEAM_CHANNELS[fixtureId];
+      group.userData.colorWheel = buildMovingHeadColorWheel(MOVING_HEAD_BEAM_COLOR_ADAPTERS[fixtureId]);
 
       // Moving Head 2: pan lógico 0 aponta para a parede (não para a direita).
       // Offset visual apenas — não altera DMX/Art-Net.

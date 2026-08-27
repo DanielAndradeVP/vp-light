@@ -419,7 +419,24 @@ rede/hostspot de iluminação.
 
 ## Troubleshooting
 
-**Luz não acende:**
+**Sinal DMX cai ao vivo (Linux/OLA) — nenhuma fixture responde, mas o VP Light continua rodando normal:**
+
+Na versão Linux, a cadeia de sinal é `VP Light → Art-Net UDP :6454 → OLA (olad) → USB (SL3000/FTDI) → DMX512`.
+O ponto mais comum de falha depois de queda de energia/reboot é o `olad` não estar escutando na
+porta 6454 (causa raiz completa em `docs/relatorios/2026-07-24-incidente-sem-sinal-artnet-ola.md`).
+
+Correção rápida, no terminal do PC do show:
+
+```bash
+reset-dmx
+```
+
+(alias configurado em `~/.bashrc` para `bash tools/reset-dmx.sh`; também roda como `npm run reset-dmx`
+de dentro da pasta do projeto). O script confere a porta 6454 e o dispositivo `/dev/ttyUSB0` antes e
+depois de reiniciar o `olad` (pede senha de `sudo`). Se o `/dev/ttyUSB0` continuar ausente depois do
+restart, o problema é o cabo USB do conversor SL3000/Enttec — desconecte e reconecte fisicamente.
+
+**Luz não acende (Windows):**
 1. Confirme que o `art-net to dmx.exe` está aberto e mostrando "Enttec open DMX interface selected"
 2. Verifique se a SL3000 está conectada (LED verde aceso)
 3. Confirme que o firewall liberou a porta 6454

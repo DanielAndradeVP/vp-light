@@ -20,6 +20,7 @@ const universe     = require('./engine/universe');
 const engine       = require('./engine/engine');
 const compositor   = require('./engine/compositor');
 const artnet       = require('./engine/artnet');
+const dmxBridgeReset = require('./dmxBridgeReset');
 const show         = require('./show');
 const scriptLibraryLogic = require('./scriptLibrary');
 const scriptWatcherLogic = require('./scriptWatcherLogic');
@@ -356,6 +357,11 @@ ipcMain.handle('artnet:setFrozen', (_, frozen) => {
   return { ok: true, frozen: artnet.isFrozen() };
 });
 
+// Reinicia a ponte Art-Net -> USB-DMX (olad, Linux) quando o VP Light está
+// rodando normal e o SL3000 aparenta conectado, mas nenhuma luz responde no
+// palco. Ver electron/dmxBridgeReset.js para a causa raiz e o diagnóstico.
+ipcMain.handle('dmx:resetBridge', () => dmxBridgeReset.resetDmxBridge());
+
 ipcMain.handle('engine:status', () => ({
   running: engine.isRunning(),
   frames: engine.getFrameCount(),
@@ -435,6 +441,35 @@ function filterSceneMapByActiveScripts(channelMap) {
   return filtered;
 }
 
+// Última cena aplicada por restoreState. Cenas só guardam canais != 0 (o zero é
+// implícito), então trocar de cena exige apagar o que a cena anterior acendeu e a
+// nova não define. No caminho sem script isso vem de graça do universe.blackout();
+// no caminho com script (que não pode blackoutar) precisa ser feito canal a canal.
+let lastRestoredSceneChannels = {};
+
+/**
+ * Apaga os canais que a cena anterior acendeu e a nova cena não define.
+ * Só usado no caminho "com script rodando", onde não há universe.blackout(): sem
+ * isso as cenas iam se somando no universo e trocar de cena não mudava nada
+ * fisicamente (o palco ficava com a união de todas as cenas já ativadas).
+ * Canais que uma camada de script controla são preservados — o script continua
+ * dono deles (regra de negócio: script sobrescreve a cena nos canais que toca).
+ */
+function clearStaleSceneChannels(nextSceneMap) {
+  const controlled = compositor.getActiveControlledChannels();
+  let cleared = 0;
+  for (const channel of Object.keys(lastRestoredSceneChannels)) {
+    if (channelMapHasKey(nextSceneMap, channel)) continue;
+    const ch = Number(channel);
+    const idx = ch - 1;
+    if (idx < 0 || idx >= 512) continue;
+    if (controlled[idx]) continue; // script é dono deste canal — não mexer
+    setDmxChannelRuntime(ch, 0, 'restoreState/clear-stale');
+    cleared++;
+  }
+  return cleared;
+}
+
 ipcMain.handle('dmx:restoreState', (_, channels) => {
   const filtered = filterDisabledFixtureChannels(channels);
   const anyScriptRunning = compositor.hasActiveControlLayers();
@@ -446,12 +481,15 @@ ipcMain.handle('dmx:restoreState', (_, channels) => {
   // Canais ainda controlados por camadas ativas ficam de fora — moving continua
   // após ligar um script de brut ou após parar outro script da mesma família.
   if (anyScriptRunning) {
+    const cleared = clearStaleSceneChannels(filtered);
+    ribaltaDebug.logRestoreState('restoreState:clear-stale', filtered, { cleared });
     applyDmxChannelMap(filterSceneMapByActiveScripts(filtered), 'restoreState/merge');
   } else {
     universe.blackout();
     ribaltaDebug.logRestoreState('restoreState:after-blackout', filtered);
     applyDmxChannelMap(filtered, 'restoreState');
   }
+  lastRestoredSceneChannels = filtered;
   ribaltaDebug.logRestoreState('restoreState:after', filtered);
   return { ok: true };
 });
@@ -1326,7 +1364,13 @@ function compileScriptForSwap(absPath) {
   return { ok: true, buffer, touched, controlledMask, context: ctx };
 }
 
-function startScriptById(scriptId) {
+/**
+ * @param {Object} [options]
+ * @param {boolean} [options.override] camada de modificador: manda nos canais que toca,
+ *   fora do HTP (ver compositor.js). Usado pelos botões de função, que existem justamente
+ *   para tomar conta de um parâmetro do script que já está rodando.
+ */
+function startScriptById(scriptId, options = {}) {
   const current = show.getShow();
   const entry = current?.scriptLibrary?.[scriptId];
   if (!entry) return { ok: false, error: 'Script não encontrado na biblioteca.' };
@@ -1342,15 +1386,18 @@ function startScriptById(scriptId) {
   }
   scriptReloadErrors.delete(scriptId);
   // Registra a camada — o relógio único (engine → compositor) roda o OnExecute por frame.
+  const override = !!options.override;
   const layerId = scriptLayerId(scriptId);
   compositor.addLayer(layerId, {
     buffer: compiled.buffer,
     touched: compiled.touched,
     controlledMask: compiled.controlledMask,
     context: compiled.context,
+    override,
     onError: () => { delete runningScripts[scriptId]; emitScriptsChanged(); },
   });
-  runningScripts[scriptId] = { context: compiled.context };
+  // `override` fica guardado para o hot-reload recriar a camada do mesmo jeito.
+  runningScripts[scriptId] = { context: compiled.context, override };
   return { ok: true, running: true };
 }
 
@@ -1367,6 +1414,9 @@ function swapRunningScript(scriptId, absPath, reason) {
     return false;
   }
   scriptReloadErrors.delete(scriptId);
+  // Preserva o modo da camada que estava rodando — salvar um script de botão de
+  // função não pode rebaixá-lo para camada normal no meio do culto.
+  const override = !!runningScripts[scriptId]?.override;
   // A nova versão já foi validada; stop + add são síncronos e sem frame intermediário.
   stopScriptById(scriptId, reason);
   const layerId = scriptLayerId(scriptId);
@@ -1375,9 +1425,10 @@ function swapRunningScript(scriptId, absPath, reason) {
     touched: compiled.touched,
     controlledMask: compiled.controlledMask,
     context: compiled.context,
+    override,
     onError: () => { delete runningScripts[scriptId]; emitScriptsChanged(); },
   });
-  runningScripts[scriptId] = { context: compiled.context };
+  runningScripts[scriptId] = { context: compiled.context, override };
   emitScriptsChanged();
   return true;
 }
@@ -1390,26 +1441,38 @@ function stopScriptById(scriptId, reason) {
   return true;
 }
 
+/**
+ * Liga/desliga um script pelo id da biblioteca, sem passar por slot F1–F12.
+ * Usado pelos botões de função (painel esquerdo), que não ocupam F-key.
+ */
+function toggleScriptById(scriptId, options = {}) {
+  const current = show.getShow();
+  if (!current?.scriptLibrary?.[scriptId]) {
+    return { ok: false, error: `Script "${scriptId}" não está na biblioteca.` };
+  }
+  let result;
+  if (runningScripts[scriptId]) {
+    stopScriptById(scriptId, 'toggle');
+    result = { ok: true, running: false };
+  } else {
+    result = startScriptById(scriptId, options);
+  }
+  emitScriptsChanged();
+  return { ...result, scriptId };
+}
+
 function toggleScriptAtSlot(pageId, slot) {
   const current = show.getShow();
   const resolved = scriptLibraryLogic.resolveScriptSlot(
     current?.scriptLibrary || {}, current?.scriptPages || { pages: [] }, pageId, slot
   );
   if (!resolved) return { ok: false, error: 'Slot vazio ou script inválido.' };
-  const { scriptId } = resolved;
-  let result;
-  if (runningScripts[scriptId]) {
-    stopScriptById(scriptId, 'toggle');
-    result = { ok: true, running: false };
-  } else {
-    result = startScriptById(scriptId);
-  }
-  emitScriptsChanged();
-  return { ...result, scriptId };
+  return toggleScriptById(resolved.scriptId);
 }
 
 ipcMain.handle('script:toggle', (_, fkey) => toggleScriptAtSlot('page-1', fkey));
 ipcMain.handle('script:toggleAt', (_, pageId, slot) => toggleScriptAtSlot(pageId, slot));
+ipcMain.handle('script:toggleById', (_, scriptId, options) => toggleScriptById(scriptId, options || {}));
 
 function collectScripts(dir, relBase, inheritedColorByName) {
   let colorByName = inheritedColorByName;
@@ -1592,6 +1655,12 @@ ipcMain.handle('scriptLibrary:unassign', (_, id) => {
   try {
     const current = show.getShow();
     if (!current) throw new Error('Nenhum show carregado.');
+    // Evita deixar uma camada DMX orfa rodando pra sempre: se o script estava
+    // ativo no slot que estamos desassociando, para a camada antes (mesma
+    // logica do handler script:clear, que ja fazia isso corretamente).
+    if (runningScripts[id]) {
+      stopScriptById(id, 'unassign');
+    }
     const nextPages = scriptLibraryLogic.unassignEntry(
       current.scriptLibrary || {},
       current.scriptPages || { pages: [] },

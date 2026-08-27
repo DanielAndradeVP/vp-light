@@ -10,7 +10,7 @@ Duas unidades com tilt no patch: Ribalta_1 e Ribalta_2 — par, mesma orientaç�
 Cores obtidas por ativação seletiva das 8 células — cada célula é um canal independente.
 Todos os LEDs em 255 = branco cheio. Combinações produzem cores e efeitos.
 
-> **Fora de escopo:** `ribalta-rgb-static_1` … `_4` existem no `vp.show.json` com `enabled: false`. Não documentar, não referenciar em scripts/cenas e não usar canais DMX 284–307.
+> Equipamento de ribalta desativado (RGB estáticas) fica documentado em `/FixtureDesativados` na raiz do projeto — não referenciar aqui.
 
 ## Posição Física (Ribalta_1 e Ribalta_2)
 

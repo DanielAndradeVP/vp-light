@@ -35,24 +35,80 @@ const TILT_SPEED_DEG_PER_SEC = 200;
 
 const LAMP_OPEN_VALUE = 255;
 
-// color_wheel: 0=branco, 10=vermelho, 20=verde, 30=azul claro, 40=amarelo,
-//              50=roxo, 60=azul escuro, 70=rosa, 80=laranja, 90=azul ciano claro
-const COLOR_WHEEL_MAP = [
-  0xffffff, // 0–9:   branco
-  0xff2020, // 10–19: vermelho
-  0x00cc44, // 20–29: verde
-  0x66ccff, // 30–39: azul claro
-  0xffee00, // 40–49: amarelo
-  0x9900cc, // 50–59: roxo
-  0x0033cc, // 60–69: azul escuro
-  0xff66aa, // 70–79: rosa
-  0xff6600, // 80–89: laranja
-  0x44ddff, // 90+:   azul ciano claro
-];
+// ─── RODA DE COR ─────────────────────────────────────────────────────────────
+// Os dois beams têm RODAS FÍSICAS DIFERENTES: mesma posição DMX dá cor
+// diferente em cada um (ex.: 20 = verde no Beam 1 e amarelo no Beam 2; 40 =
+// amarelo no Beam 1 e verde no Beam 2). A tabela por fixture vem de
+// shows/vp.show.json > fixtures[].adapters.color e chega aqui via
+// group.userData.colorWheel (montado em scene.js).
+//
+// A versão anterior usava UMA tabela fatiada de 10 em 10 para os dois, o que
+// pintava o Beam 2 com as cores do Beam 1 — o 3D mostrava dois feixes de cor
+// diferente onde o palco real tem a mesma cor nos dois.
 
-function colorWheelToHex(value) {
-  const index = Math.min(Math.floor(value / 10), COLOR_WHEEL_MAP.length - 1);
-  return COLOR_WHEEL_MAP[index];
+// Nome lógico da cor (como está no adapter do show) → hex de exibição no 3D.
+// Chave normalizada: minúscula, sem acento.
+const COLOR_NAME_HEX = {
+  white:          0xffffff,
+  white_ice:      0xd8f0ff,
+  white_warm:     0xfff0d0,
+  red:            0xff2020,
+  green:          0x00cc44,
+  yellow:         0xffee00,
+  yellow_2:       0xffe533,
+  amber:          0xffb000,
+  amber_1:        0xffb000,
+  amber_2:        0xff9d00,
+  orange:         0xff6600,
+  laranja_claro:  0xff8c1a,
+  laranja_escuro: 0xe04a00,
+  magenta:        0xff00aa,
+  purple_light:   0xb44dff,
+  roxo_claro:     0xb44dff, // mesmo tom de purple_light, nome em PT na roda do Beam 1
+  purple_medium:  0x9900cc,
+  purple_dark:    0x5a0099,
+  blue_claro:     0x66ccff,
+  blue_light:     0x3399ff,
+  blue_medio:     0x0055dd,
+  blue_dark:      0x0022aa,
+};
+
+const COLOR_WHEEL_FALLBACK_HEX = 0xffffff;
+
+function normalizeColorName(name) {
+  return String(name ?? '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Converte o mapa `adapters.color` de uma fixture ({ nome: valorDMX }) numa
+ * lista de paradas ordenadas por valor DMX: [{ at, hex }, ...].
+ * Exportado porque scene.js monta as paradas uma vez, na criação da cena.
+ */
+export function buildColorWheel(colorAdapter) {
+  if (!colorAdapter || typeof colorAdapter !== 'object') return [];
+  return Object.entries(colorAdapter)
+    .map(([name, dmx]) => ({ at: Number(dmx), hex: COLOR_NAME_HEX[normalizeColorName(name)] }))
+    .filter(stop => Number.isFinite(stop.at) && stop.hex !== undefined)
+    .sort((a, b) => a.at - b.at);
+}
+
+/**
+ * Cor exibida para um valor de color_wheel: a parada de maior valor DMX que
+ * ainda não passou do valor lido. Entre duas posições a roda física mostra uma
+ * cor partida — aproximar pela posição anterior é o mesmo critério que o código
+ * antigo usava com as faixas de 10 em 10.
+ */
+function colorWheelToHex(value, stops) {
+  if (!stops || stops.length === 0) return COLOR_WHEEL_FALLBACK_HEX;
+  let hex = stops[0].hex;
+  for (const stop of stops) {
+    if (value < stop.at) break;
+    hex = stop.hex;
+  }
+  return hex;
 }
 
 const SPOT_INTENSITY = 8;
@@ -261,7 +317,8 @@ export function update(group, channels) {
 
   const beamLength = getBeamLengthUntilSceneLimits(headPivot);
 
-  const beamColor = colorWheelToHex(colorWheelValue);
+  // Roda de cor própria desta fixture (scene.js monta a partir do adapter do show).
+  const beamColor = colorWheelToHex(colorWheelValue, group.userData.colorWheel);
   light.color.setHex(beamColor);
   beam.material.color.setHex(beamColor);
 

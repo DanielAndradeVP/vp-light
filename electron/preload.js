@@ -76,6 +76,12 @@ contextBridge.exposeInMainWorld('vp', {
   getArtNetFrozen: () => ipcRenderer.invoke('artnet:getFrozen'),
   setArtNetFrozen: (frozen) => ipcRenderer.invoke('artnet:setFrozen', frozen),
 
+  /**
+   * Reinicia a ponte Art-Net -> USB-DMX (olad, Linux). Use quando o SL3000
+   * parece conectado (LED verde) mas nenhuma luz física responde no palco.
+   */
+  resetDmxBridge: () => ipcRenderer.invoke('dmx:resetBridge'),
+
   // ─── SHOW ─────────────────────────────────────────────────
   /**
    * Carrega um .show.json. Abre diálogo de arquivo se path não for passado.
@@ -111,6 +117,10 @@ contextBridge.exposeInMainWorld('vp', {
   clearScript:   (pageId, fkey)       => ipcRenderer.invoke('script:clear', pageId, fkey),
   toggleScript:  (fkey)       => ipcRenderer.invoke('script:toggle', fkey),
   toggleScriptAt: (pageId, slot) => ipcRenderer.invoke('script:toggleAt', pageId, slot),
+  // Liga/desliga por id da biblioteca — para botões que não ocupam slot F1–F12
+  // (botões de função do painel esquerdo). options.override registra a camada
+  // como modificador (manda nos canais que toca, fora do HTP).
+  toggleScriptById: (scriptId, options) => ipcRenderer.invoke('script:toggleById', scriptId, options),
   getAllScripts:  ()           => ipcRenderer.invoke('script:getAll'),
   stopAllScripts: ()           => ipcRenderer.invoke('script:stopAll'),
   scriptLibraryList: () => ipcRenderer.invoke('scriptLibrary:list'),
