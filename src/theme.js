@@ -11,6 +11,7 @@ export const theme = {
     border: '#8db8b8',
     borderSoft: '#5f8588',
     borderStrong: '#b7dede',
+    scriptRunning: '#ffd400',
     text: '#ffffff',
     textSecondary: '#c8dddd',
     textMuted: '#9bb4b7',

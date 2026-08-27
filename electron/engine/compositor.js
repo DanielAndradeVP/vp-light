@@ -27,6 +27,22 @@
  *   O modo é global por frame (a macro ativa define ao iniciar; volta a 'htp' ao parar). Para o
  *   uso típico (uma macro por vez + F-keys manuais) isso é suficiente nesta fase.
  *
+ * CAMADA DE OVERRIDE (layer.override === true)
+ *   Camada de MODIFICADOR: manda nos canais que toca, qualquer que seja o valor das outras
+ *   camadas — não participa do HTP/linear. Existe porque HTP é "maior vence", e para vários
+ *   parâmetros o valor de repouso É o máximo: o strobo do moving em 255 significa "shutter
+ *   aberto, sem estrobo", então uma camada de estrobo (40–100) nunca ganharia dos 18 scripts
+ *   que seguram 255. O mesmo vale para a roda de cor, onde branco = 0 mas várias cores têm
+ *   valor DMX baixo.
+ *   Regras:
+ *     - só afeta os canais que a própria camada TOCOU no frame; o resto segue normal;
+ *     - entre duas camadas de override no mesmo canal, vence o maior (evita "última a entrar
+ *       ganha", que dependeria da ordem do Map);
+ *     - o valor ainda é escalado pelo weight, como todo o resto. Override foi feito para
+ *       camadas SEM envelope (weight 1): com fade, o canal degrau em vez de fazer crossfade,
+ *       porque tomar conta de um parâmetro é binário, não interpolável.
+ *   Sem a flag, o comportamento é exatamente o de antes.
+ *
  * Buffers pré-alocados por camada e reusados (fill por frame) — sem alocação por frame.
  * Roda APENAS no main process.
  */
@@ -91,7 +107,7 @@ function setMergeMode(mode) { _mergeMode = (mode === 'linear') ? 'linear' : 'htp
 /**
  * Registra/atualiza uma camada.
  * @param {string} id     identificador único ('F1', 'page:1:A', 'macro:...')
- * @param {Object} layer  { buffer, touched, context, fadeInFrames?, fadeOutFrames?, onError?, onDone? }
+ * @param {Object} layer  { buffer, touched, context, fadeInFrames?, fadeOutFrames?, override?, onError?, onDone? }
  */
 function addLayer(id, layer) {
   const fadeInFrames  = Math.max(0, layer.fadeInFrames  | 0);
@@ -105,6 +121,7 @@ function addLayer(id, layer) {
     ...layer,
     fadeInFrames,
     fadeOutFrames,
+    override: !!layer.override,
     _id: id,
   });
 }
@@ -280,16 +297,22 @@ function renderFrame() {
   const linear = _mergeMode === 'linear';
   for (let i = 0; i < 512; i++) {
     let any = false, htp = 0, sum = 0;
+    let overridden = false, overrideValue = 0;
     for (const layer of arr) {
       if (!layer.touched[i]) continue;
       any = true;
       const v = layer.buffer[i] * layer.weight;
+      if (layer.override) {
+        // Fora do HTP/linear: manda no canal. Entre overrides, vence o maior.
+        if (!overridden || v > overrideValue) { overridden = true; overrideValue = v; }
+        continue;
+      }
       if (linear) sum += v; else if (v > htp) htp = v;
     }
     if (!any) continue;
     const ch = i + 1;
     if (disabled.has(ch)) continue;
-    let out = linear ? sum : htp;
+    let out = overridden ? overrideValue : (linear ? sum : htp);
     if (out > 255) out = 255;
     _writeChannelToUniverse(ch, Math.round(out));
   }

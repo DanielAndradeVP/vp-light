@@ -176,10 +176,10 @@ function DispatchPad({ label, name, active, running, empty, color, onClick, vari
         : `1px solid ${sceneText === '#000000' ? '#8db8b8' : theme.colors.text}`;
       textColor = sceneText;
     } else {
-      bg = color || fKeyStyle.background;
-      borderStyle = running
-        ? `3px solid ${C.borderStrong}`
-        : fKeyStyle.border;
+      // Rodando: preenche o botão inteiro de amarelo (em vez de só borda) — igual
+      // à tela Main. Parado: volta pra cor normal do script.
+      bg = running ? theme.colors.scriptRunning : (color || fKeyStyle.background);
+      borderStyle = fKeyStyle.border;
       textColor = getContrastTextColor(bg);
     }
   } else if (variant === 'fkey') {
@@ -228,12 +228,9 @@ function DispatchPad({ label, name, active, running, empty, color, onClick, vari
       {name && (
         <span style={{
           ...ty.tooltip,
-          fontWeight: running || active ? 700 : 400,
-          color: variant === 'fkey'
-            ? 'inherit'
-            : isScene
-              ? 'inherit'
-              : (running || active ? C.textSecondary : C.textMuted),
+          fontSize: '13px',
+          fontWeight: 700,
+          color: '#000000',
           overflow: 'hidden',
           maxWidth: '100%',
           whiteSpace: 'nowrap',
@@ -992,12 +989,16 @@ function QuickDispatchPanel({ currentPage }) {
 // ──────────────────────────────────────────────
 
 export default function PainelOperacao({ onClose }) {
-  const { currentPage, blackout } = useShow();
+  const { currentPage, blackout, restoreActiveScenes } = useShow();
   const [blackoutActive, setBlackoutActive] = useState(false);
 
   async function handleBlackout() {
     if (blackoutActive) {
       setBlackoutActive(false);
+      // Reaplica a cena que estava ativa antes do blackout (mesmo mecanismo
+      // usado na tela Main) — antes disso não fazia nada, e o palco ficava
+      // apagado mesmo depois de "sair" do blackout (achado crítico, 2026-07-25).
+      restoreActiveScenes();
     } else {
       setBlackoutActive(true);
       await blackout();

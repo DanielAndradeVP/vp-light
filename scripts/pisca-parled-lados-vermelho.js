@@ -12,7 +12,6 @@ const ESQUERDA = [
 const DIREITA = [
   'fixture_1780805067518_parled_deluxe_7',
   'fixture_1780805067518_parled_deluxe_8',
-  'fixture_1780805067518_parled_deluxe_4',
   'fixture_1780805067518_parled_deluxe_6',
   'fixture_1780805067518_parled_deluxe_9',
 ];
@@ -20,8 +19,8 @@ const DIREITA = [
 // Vermelho — RGB fixo, independente do layout de canais de cada PAR.
 const VERMELHO = { r: 255, g: 0, b: 0 };
 
-const FLASH_TICKS = 2; // 80ms
-const GAP_TICKS   = 1; // 40ms
+const FLASH_TICKS = 4; // 160ms
+const GAP_TICKS   = 2; // 80ms
 const CYCLE = (FLASH_TICKS + GAP_TICKS) * 2;
 
 let tick = 0;

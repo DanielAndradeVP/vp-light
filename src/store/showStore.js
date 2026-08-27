@@ -287,8 +287,19 @@ export function ShowProvider({ children }) {
   const blackout = useCallback(async () => {
     await window.vp.blackout();
     await refreshScriptLibrarySnapshot();
-    setActiveScenes([]);
+    // NÃO zera activeScenes: blackout é um corte temporário de saída DMX, não uma
+    // desativação de cena. Zerar aqui apagava a memória de qual cena estava ativa
+    // e quebrava a restauração ao sair do blackout (achado crítico, 2026-07-25).
   }, [refreshScriptLibrarySnapshot]);
+
+  // Força o SceneDmxSync (único ponto de restoreState, montado sempre — ver abaixo)
+  // a reaplicar as cenas atualmente ativas. Usa uma nova referência de array com o
+  // mesmo conteúdo só pra disparar o efeito; não muda qual cena está ativa.
+  // É o jeito certo de "sair do blackout" em qualquer tela (Main ou Painel de
+  // Operação), sem duplicar a lógica de restauração em cada uma.
+  const restoreActiveScenes = useCallback(() => {
+    setActiveScenes(prev => [...prev]);
+  }, []);
 
   const updateScene = useCallback(async (pageId, sceneKey, sceneData) => {
     const normalizedPageId = normalizePageId(pageId);
@@ -341,7 +352,7 @@ export function ShowProvider({ children }) {
       pages, currentPageData,
       saveShow, loadShow,
       addFixture, updateFixture, removeFixture, duplicateFixture,
-      activateScene, toggleScene, blackout,
+      activateScene, toggleScene, blackout, restoreActiveScenes,
       updateScene,
       setShow,
       scriptLibrarySnapshot, activeScriptPageId, setActiveScriptPageId,

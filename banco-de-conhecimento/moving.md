@@ -7,8 +7,9 @@ Banco de conhecimento dos Moving Heads: pan, tilt, orientação zero, cores, gob
 | Nome               | Start Channel | Canais | DMX Range |
 |--------------------|---------------|--------|-----------|
 | Moving Head Beam 1 | 123           | 16     | 123–138   |
-| Moving_Wosh        | 171           | 16     | 171–186   |
 | Moving Head Beam 2 | 203           | 16     | 203–218   |
+
+Equipamento de moving head desativado (Moving_Wosh) fica documentado em `/FixtureDesativados` na raiz do projeto — não referenciar aqui.
 
 ## Posição Física (Moving Head Beam 1 e Beam 2)
 
@@ -98,30 +99,6 @@ SetChannel(212, 44); SetChannel(214, 26); // Beam 2
 SetChannel(125, 0); // Beam 1
 SetChannel(205, 0); // Beam 2
 ```
-
-## Mapa de Canais — Moving_Wosh
-
-Moving wash com sistema CMY — fixture distinto dos Beams. Orientação de pan/tilt própria, ainda
-não levantada.
-
-| Índice | Alias           | Canal DMX |
-|--------|-----------------|-----------|
-| 1      | pan             | 171       |
-| 2      | tilt            | 172       |
-| 3      | pan_tilt_speed  | 173       |
-| 4      | strobo          | 174       |
-| 5      | color_wheel     | 175       |
-| 6      | cyan            | 176       |
-| 7      | magenta         | 177       |
-| 8      | gobo2           | 178       |
-| 9      | yellow          | 179       |
-| 10     | cmy_system      | 180       |
-| 11     | cmy_speed       | 181       |
-| 12     | effects_disc    | 182       |
-| 13     | zoom            | 183       |
-| 14     | pan_fine        | 184       |
-| 15     | tilt_fine       | 185       |
-| 16     | (sem função)    | 186       |
 
 ## Comportamentos e Quirks
 

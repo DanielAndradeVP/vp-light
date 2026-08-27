@@ -50,6 +50,7 @@ C:\vp-light\
 │
 ├── tools/
 │   ├── sync-scripts.js  → associação/sincronização de scripts com F-keys
+│   ├── reset-dmx.sh     → reinicia a ponte Art-Net→USB (OLA) quando o sinal DMX cai ao vivo
 │   └── setup/run/kill   → scripts auxiliares de instalação e ambiente dev
 │
 ├── docs/
@@ -76,7 +77,13 @@ Skills atualmente presentes em `.agents/skills/`:
 
 - Backend/engine: `desenvolvedor-backend`
 - Frontend/UI: `desenvolvedor-frontend`
-- Scripts DMX: `desenvolvedor-dmx-vplight`
+- Scripts DMX: `desenvolvedor-dmx`
+
+### Espelho em `.claude/skills/` (Claude Code)
+
+`.agents/skills/` não é lida automaticamente pelo Claude Code como skill invocável — é convenção só deste projeto (usada por outros agentes, ex. codex). Por isso `desenvolvedor-dmx` também tem uma cópia em `.claude/skills/desenvolvedor-dmx/`, que é o local que o Claude Code reconhece.
+
+`.agents/skills/desenvolvedor-dmx/` é a fonte de edição (mantenha as duas em sincronia manualmente ao corrigir algo). A cópia foi auditada e corrigida em 2026-07-25 contra o estado real de `shows/vp.show.json` e `electron/` (a doc antiga tinha layouts de ParLed desatualizados de antes de uma migração de schema, fixtures que ficaram `enabled:false` e não estavam documentadas como desabilitadas, um nome de fixture renomeado — `ParLed_Deluxe_9_extra` → `ParLed_Deluxe_10` —, e duas afirmações erradas sobre o runtime: o parâmetro `ctx` não é injetado na sandbox do script, e `compositor.setSceneLock` está ativo, não é no-op/deprecated). Como o show é editado ao vivo durante os eventos, reconfira o catálogo de fixtures se o usuário disser que mudou patch/equipamento.
 
 ## Regras de arquitetura
 
@@ -94,6 +101,27 @@ Skills atualmente presentes em `.agents/skills/`:
 Usuário clica → React (src/screens/) → window.vp.* (preload.js) → ipcMain (electron/main.js) → compositor/universe → engine.js → artnet.js → UDP → SL3000 → DMX → fixture
 
 Preview 3D: engine.onFrame → IPC dmx-universe (independente do freeze Art-Net)
+
+## Sinal DMX caiu ao vivo → reset-dmx
+
+Se durante um culto o VP Light continuar rodando normal na tela mas **nenhuma fixture
+responder no palco**, o problema costuma ser a ponte Art-Net→USB (`olad`/OLA), não o
+VP Light. Ver causa raiz completa em
+`docs/relatorios/2026-07-24-incidente-sem-sinal-artnet-ola.md`.
+
+Correção rápida — rodar no terminal do PC do show:
+
+```bash
+reset-dmx
+```
+
+(alias configurado em `~/.bashrc` para `bash tools/reset-dmx.sh`; também funciona como
+`npm run reset-dmx` de dentro da pasta do projeto)
+
+O script confere a porta Art-Net 6454 e o dispositivo `/dev/ttyUSB0` antes e depois,
+reinicia o `olad` (pede senha de `sudo`) e avisa se o problema for outro (ex.: cabo USB
+do conversor SL3000/Enttec desconectado — nesse caso reiniciar o `olad` sozinho não
+resolve, é preciso replugar o cabo fisicamente).
 
 ## Convenção de saída de auditorias e relatórios (regra do Dan)
 

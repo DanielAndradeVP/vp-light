@@ -14,7 +14,8 @@ const FLASH_ON_TICKS  = 3; // 120ms aceso
 const FLASH_OFF_TICKS = 3; // 120ms blackout total
 const CYCLE = FLASH_ON_TICKS + FLASH_OFF_TICKS;
 
-const RIB_TILT_FIXED = MP_RIB.TILT_ALTAR;
+const RIB1_TILT_FIXED = 210; // tilt de Ribalta_1, confirmado em cobertura-mov-rib-par.js (COB_RIB1_TILT)
+const RIB2_TILT_FIXED = 198; // tilt de Ribalta_2, confirmado em cobertura-mov-rib-par.js (COB_RIB2_TILT)
 
 let tick = 0;
 let mh1Strobo, mh2Strobo;
@@ -72,7 +73,7 @@ function OnExecute() {
   // Ribalta em par — dimmer e strobo piscando juntos no máximo.
   ch(r1Function, 0); ch(r2Function, 0);
   ch(r1Speed, MP_RIB.SPEED_FAST); ch(r2Speed, MP_RIB.SPEED_FAST);
-  ch(r1Tilt, RIB_TILT_FIXED); ch(r2Tilt, RIB_TILT_FIXED);
+  ch(r1Tilt, RIB1_TILT_FIXED); ch(r2Tilt, RIB2_TILT_FIXED);
   ch(r1Dimmer, flashing ? 255 : 0); ch(r2Dimmer, flashing ? 255 : 0);
   ch(r1Strobo, flashing ? 255 : 0); ch(r2Strobo, flashing ? 255 : 0);
   for (const c of r1Leds) ch(c, flashing ? 255 : 0);
