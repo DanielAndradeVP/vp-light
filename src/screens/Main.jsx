@@ -14,7 +14,7 @@ import LeftFunctionPanel, {
   LEFT_PANEL_MAX_WIDTH,
   LEFT_PANEL_MIN_WIDTH,
 } from '../components/LeftFunctionPanel.jsx';
-import { FUNCTION_BUTTON_KINDS, FUNCTION_GROUPS, findFunctionButtonByShortcut } from '../functionButtons.js';
+import { FUNCTION_BUTTON_KINDS, FUNCTION_GROUPS, findFunctionButtonByShortcut, listFunctionButtons } from '../functionButtons.js';
 import theme, { getContrastTextColor, getPaletteSelectionBorder, normalizeHexColor, resolvePaletteColor } from '../theme.js';
 
 const SCENE_KEYS = ['A','S','D','F','G','H','J','K','L','Z','X','C','V'];
@@ -866,6 +866,34 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
     if (button.kind === FUNCTION_BUTTON_KINDS.SCRIPT) return registeredScriptIds.has(button.scriptId);
     return true;
   }, [registeredScriptIds]);
+
+  // Ao receber um novo botão de função pelo hot reload, registra o respectivo
+  // script no main process sem reiniciar o Electron nem interromper o palco.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function registerNewFunctionScripts() {
+      const pending = listFunctionButtons(FUNCTION_GROUPS).filter(button => (
+        button.kind === FUNCTION_BUTTON_KINDS.SCRIPT
+        && button.entry
+        && !registeredScriptIds.has(button.scriptId)
+      ));
+      if (pending.length === 0) return;
+
+      let registeredAny = false;
+      for (const button of pending) {
+        const result = await window.vp.scriptLibraryRegister(button.scriptId, button.entry, button.scriptMeta);
+        if (result?.ok) registeredAny = true;
+        else console.warn('[vp] não foi possível registrar função em tempo real:', button.id, result?.error);
+      }
+      if (registeredAny && !cancelled) await refreshScriptLibrarySnapshot();
+    }
+
+    registerNewFunctionScripts().catch(error => {
+      console.warn('[vp] falha ao registrar funções em tempo real:', error);
+    });
+    return () => { cancelled = true; };
+  }, [registeredScriptIds, refreshScriptLibrarySnapshot]);
 
   useEffect(() => {
     const ERROR_STATUSES = ['compile-error', 'onstart-error', 'reload-error', 'missing-file'];

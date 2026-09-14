@@ -92,12 +92,29 @@ describe('script de strobo dos movings', () => {
     expect(mh1[velocidade]).toBe(mh2[velocidade]);
   });
 
+  it('o strobo extra-rápido usa a maior velocidade cadastrada nos dois beams', () => {
+    const source = fs.readFileSync(path.join(ROOT, 'scripts', 'strobo-mov-extra-rapido.js'), 'utf-8');
+    const velocidade = source.match(/const VELOCIDADE = '([^']+)'/)?.[1];
+    const { mh1, mh2 } = strobeAdapters();
+    expect(velocidade).toBe('extra_rapido');
+    expect(mh1[velocidade]).toBe(100);
+    expect(mh2[velocidade]).toBe(100);
+  });
+
   it('o script toca só o canal de strobo — não escreve DMX cru de cor, pan ou dimmer', () => {
     const source = fs.readFileSync(path.join(ROOT, 'scripts', 'strobo-mov.js'), 'utf-8');
     // A única chamada semântica permitida é setStrobe; qualquer outro setX
     // significaria que o script deixou de ser uma camada só de strobo.
     const chamadas = [...source.matchAll(/adapter\.(set\w+)\(/g)].map(m => m[1]);
     expect([...new Set(chamadas)]).toEqual(['setStrobe']);
+  });
+
+  it('a camada de velocidade dos movings toca somente virtual_speed e usa a referência rápida do show', () => {
+    const source = fs.readFileSync(path.join(ROOT, 'scripts', 'velocidade-mov-rapida.js'), 'utf-8');
+    expect(source).toContain("getChannel(MH1, 'virtual_speed')");
+    expect(source).toContain("getChannel(MH2, 'virtual_speed')");
+    expect(source.match(/const VELOCIDADE_VIRTUAL = (\d+);/)?.[1]).toBe('65');
+    expect(source).not.toMatch(/getChannel\([^,]+, '(?:pan|tilt|dimmer|strobo|color_wheel)'\)/);
   });
 });
 

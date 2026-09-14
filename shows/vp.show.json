@@ -6,9 +6,9 @@
     "notes": "Show base para o Fire. Salvar antes de sair!",
     "viewport": {
       "grid": {
-        "zoom": 2.5937424601000036,
-        "panX": 697.2324632575044,
-        "panY": 708.233140273005
+        "zoom": 2.3579476910000037,
+        "panX": 951.7858484159133,
+        "panY": 667.1654802481863
       },
       "grid2": {
         "zoom": 2.143588810000004,
@@ -33,7 +33,7 @@
         "blue",
         "white"
       ],
-      "posX": -200,
+      "posX": -240,
       "posY": -240,
       "manufacturer": "Generico",
       "model": "ParLed Deluxe",
@@ -58,7 +58,7 @@
         "blue",
         ""
       ],
-      "posX": -160,
+      "posX": -200,
       "posY": -240,
       "manufacturer": "Generico",
       "model": "ParLed Deluxe",
@@ -82,7 +82,7 @@
         "blue",
         ""
       ],
-      "posX": -120,
+      "posX": -160,
       "posY": -240,
       "manufacturer": "Generico",
       "model": "ParLed Deluxe",
@@ -131,7 +131,7 @@
         "blue",
         "white"
       ],
-      "posX": -40,
+      "posX": -80,
       "posY": -240,
       "manufacturer": "Generico",
       "model": "ParLed Deluxe",
@@ -1951,6 +1951,35 @@
           "overlapMs": 0
         }
       ]
+    },
+    {
+      "id": "test1",
+      "name": "test1",
+      "mergeMode": "htp",
+      "loop": false,
+      "steps": [
+        {
+          "script": "altar-lenta",
+          "durationMs": 2000,
+          "fadeInMs": 0,
+          "fadeOutMs": 0,
+          "overlapMs": 0
+        },
+        {
+          "script": "altar-lenta-prisma",
+          "durationMs": 2000,
+          "fadeInMs": 0,
+          "fadeOutMs": 0,
+          "overlapMs": 0
+        },
+        {
+          "script": "brut-full-baixo",
+          "durationMs": 2000,
+          "fadeInMs": 0,
+          "fadeOutMs": 0,
+          "overlapMs": 0
+        }
+      ]
     }
   ],
   "scriptLibrary": {
@@ -2590,6 +2619,22 @@
       ],
       "color": "#cccc00"
     },
+    "cor-mov-roxo": {
+      "id": "cor-mov-roxo",
+      "entry": "cor-mov-roxo.js",
+      "label": "Cor Moving — Roxo",
+      "category": "cor",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "Camada só de cor: roxo nos dois Moving Head Beam. Usar junto com o script de movimento.",
+      "tags": [
+        "cor",
+        "moving",
+        "camada"
+      ],
+      "color": "#aa00aa"
+    },
     "strobo-mov": {
       "id": "strobo-mov",
       "entry": "strobo-mov.js",
@@ -2599,6 +2644,22 @@
       "intensity": "forte",
       "status": "estavel",
       "description": "Camada só de strobo: velocidade rapido nos dois Moving Head Beam via adapter. Usar junto com o script de movimento.",
+      "tags": [
+        "strobo",
+        "moving",
+        "camada"
+      ],
+      "color": "#ffffff"
+    },
+    "strobo-mov-extra-rapido": {
+      "id": "strobo-mov-extra-rapido",
+      "entry": "strobo-mov-extra-rapido.js",
+      "label": "Strobo Moving — Extra-rápido",
+      "category": "strobo",
+      "speed": "extra_rapido",
+      "intensity": "forte",
+      "status": "estavel",
+      "description": "Camada só de strobo na velocidade extra_rapido dos dois Moving Head Beam via adapter.",
       "tags": [
         "strobo",
         "moving",
@@ -2629,6 +2690,88 @@
       "description": "",
       "tags": [],
       "color": "#003399"
+    },
+    "frost-mov": {
+      "id": "frost-mov",
+      "entry": "frost-mov.js",
+      "label": "Frost Moving",
+      "category": "efeito",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "Camada só de frost nos dois Moving Head Beam. Usar junto com o script de movimento.",
+      "tags": [
+        "frost",
+        "moving",
+        "camada"
+      ],
+      "color": "#b7dede"
+    },
+    "ribalta-sem-strobo": {
+      "id": "ribalta-sem-strobo",
+      "entry": "ribalta-sem-strobo.js",
+      "label": "Ribaltas — Sem strobo",
+      "category": "efeito",
+      "speed": "fixo",
+      "intensity": "normal",
+      "status": "estavel",
+      "description": "Camada de override que mantém o strobo desligado em todas as ribaltas.",
+      "tags": [
+        "ribalta",
+        "strobo",
+        "camada"
+      ],
+      "color": "#00d000"
+    },
+    "strobo-ribalta": {
+      "id": "strobo-ribalta",
+      "entry": "strobo-ribalta.js",
+      "label": "Strobo Ribaltas",
+      "category": "strobo",
+      "speed": "rapido",
+      "intensity": "forte",
+      "status": "estavel",
+      "description": "Camada de strobo rápido em todas as ribaltas. Usar junto com a cena ou efeito de base.",
+      "tags": [
+        "ribalta",
+        "strobo",
+        "camada"
+      ],
+      "color": "#ffd400"
+    },
+    "colab-strobo-mov-ribalta": {
+      "id": "colab-strobo-mov-ribalta",
+      "entry": "colab-strobo-mov-ribalta.js",
+      "label": "Colab — Strobo Mov + Ribalta",
+      "category": "strobo",
+      "speed": "rapido",
+      "intensity": "forte",
+      "status": "estavel",
+      "description": "Strobo rápido conjunto nos movings e nas ribaltas, sem alterar os outros controles.",
+      "tags": [
+        "colab",
+        "moving",
+        "ribalta",
+        "strobo",
+        "camada"
+      ],
+      "color": "#aa00aa"
+    },
+    "velocidade-mov-rapida": {
+      "id": "velocidade-mov-rapida",
+      "entry": "velocidade-mov-rapida.js",
+      "label": "Moving — Movimento rápido",
+      "category": "efeito",
+      "speed": "rapido",
+      "intensity": "normal",
+      "status": "estavel",
+      "description": "Camada de velocidade rápida para os dois Moving Head Beam. Use junto com um script de movimento.",
+      "tags": [
+        "velocidade",
+        "moving",
+        "camada"
+      ],
+      "color": "#ffd400"
     }
   },
   "scriptPages": {
@@ -2748,10 +2891,6 @@
         "name": "Página 3",
         "order": 3,
         "slots": {
-          "F11": {
-            "type": "script",
-            "id": "mov-desc-sync-loop"
-          },
           "F12": {
             "type": "script",
             "id": "mov-desc-seq-fade"
@@ -2791,6 +2930,10 @@
           "F9": {
             "type": "script",
             "id": "nevoa-lenta"
+          },
+          "F11": {
+            "type": "script",
+            "id": "cor-mov-amarelo"
           }
         }
       },

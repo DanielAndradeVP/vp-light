@@ -198,8 +198,32 @@ export default function LeftFunctionPanel({
             Nenhuma função cadastrada.
           </div>
         )}
-        {groups.map(group => (
-          <div key={group.id} style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.xs }}>
+        {groups.map((group, index) => {
+          const startsSection = group.section && group.section !== groups[index - 1]?.section;
+          const sectionColor = group.section === 'Efeitos Movings'
+            ? theme.colors.scriptRunning
+            : group.section === 'Efeitos Ribaltas'
+              ? theme.colors.accent
+              : theme.colors.textSecondary;
+          return (
+          <React.Fragment key={group.id}>
+            {startsSection && (
+              <div style={{
+                marginTop: index === 0 ? 0 : theme.spacing.xs,
+                padding: '5px 6px',
+                color: sectionColor,
+                background: theme.colors.panelDark,
+                fontSize: theme.typography.functionSection.fontSize,
+                fontWeight: theme.typography.functionSection.fontWeight,
+                letterSpacing: '0.6px',
+                textTransform: 'uppercase',
+                borderLeft: `3px solid ${sectionColor}`,
+                borderBottom: `1px solid ${sectionColor}`,
+              }}>
+                {group.section}
+              </div>
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: theme.spacing.xs }}>
             <div
               title={group.subtitle || ''}
               style={{
@@ -223,8 +247,10 @@ export default function LeftFunctionPanel({
                 onActivate={onActivate}
               />
             ))}
-          </div>
-        ))}
+            </div>
+          </React.Fragment>
+          );
+        })}
       </div>
     </div>
   );
