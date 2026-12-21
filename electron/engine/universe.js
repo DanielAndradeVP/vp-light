@@ -128,6 +128,14 @@ class DmxUniverse {
 const _universe = new DmxUniverse();
 let _activeScenesMap = {}; // { sceneId: { name, channels: { "1": 255 } } }
 
+/**
+ * Cria um universo independente (buffer próprio, mesmo mapa de offsets).
+ * Usado pelo preview do Playground 3D — nunca é enviado ao Art-Net.
+ */
+function createUniverse() {
+  return new DmxUniverse();
+}
+
 function setChannel(channel, value) {
   _universe.setChannel(channel, value);
 }
@@ -185,4 +193,4 @@ function detectConflicts() {
   return conflicts;
 }
 
-module.exports = { setChannel, applyScene, restoreState, blackout, getUniverse, getUniverseSnapshot, setActiveScenes, detectConflicts, setChannelOffsets };
+module.exports = { createUniverse, setChannel, applyScene, restoreState, blackout, getUniverse, getUniverseSnapshot, setActiveScenes, detectConflicts, setChannelOffsets };

@@ -33,6 +33,15 @@ contextBridge.exposeInMainWorld('vp', {
     return () => ipcRenderer.removeListener('viewer3d:active-scripts', listener);
   },
 
+  // ─── PLAYGROUND 3D (script só no 3D, nunca no palco) ───────
+  previewSetArmed: (armed) => ipcRenderer.invoke('preview:setArmed', armed),
+  previewGetStatus: () => ipcRenderer.invoke('preview:getStatus'),
+  onPreviewStatus: (callback) => {
+    const listener = (_event, status) => callback(status);
+    ipcRenderer.on('preview:status', listener);
+    return () => ipcRenderer.removeListener('preview:status', listener);
+  },
+
   // ─── ENGINE ───────────────────────────────────────────────
   startEngine: () => ipcRenderer.invoke('engine:start'),
   stopEngine:  () => ipcRenderer.invoke('engine:stop'),

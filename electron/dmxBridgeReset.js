@@ -58,6 +58,44 @@ async function checkOlaDevices() {
 }
 
 /**
+ * Reabre o plugin FTDI sem reiniciar o daemon inteiro. Isso recupera o caso em
+ * que o dispositivo continua visível no ola_dev_info, mas o libusb perdeu o
+ * handle e passa a registrar "usb bulk write failed" em todo frame.
+ *
+ * O ID do plugin varia entre instalações, então ele é descoberto pelo texto da
+ * descrição em vez de ficar fixo no código.
+ */
+async function resetFtdiPlugin() {
+  const { error, stdout } = await run('ola_plugin_info', ['--list-plugin-ids']);
+  if (error) return { ok: false, reason: 'ola_plugin_info indisponível' };
+
+  const pluginIds = stdout.match(/\b\d+\b/g) || [];
+  let ftdiPluginId = null;
+  for (const pluginId of pluginIds) {
+    const info = await run('ola_plugin_info', ['--plugin-id', pluginId]);
+    if (/FTDI USB Chipset DMX Plugin/i.test(info.stdout)) {
+      ftdiPluginId = pluginId;
+      break;
+    }
+  }
+  if (!ftdiPluginId) return { ok: false, reason: 'plugin FTDI não encontrado' };
+
+  const disabled = await run('ola_plugin_state', [
+    '--plugin-id', ftdiPluginId, '--state', 'disable',
+  ]);
+  if (disabled.error) return { ok: false, reason: disabled.stderr.trim() || disabled.error.message };
+
+  await sleep(500);
+  const enabled = await run('ola_plugin_state', [
+    '--plugin-id', ftdiPluginId, '--state', 'enable',
+  ]);
+  if (enabled.error) return { ok: false, reason: enabled.stderr.trim() || enabled.error.message };
+
+  await sleep(POST_RESTART_WAIT_MS);
+  return { ok: true, pluginId: ftdiPluginId };
+}
+
+/**
  * Reinicia o olad (ponte Art-Net -> USB-DMX) e confirma se voltou a funcionar.
  * Só se aplica no Linux — no Windows a ponte é o "art-net to dmx.exe" externo,
  * que este app não controla.
@@ -71,6 +109,22 @@ async function resetDmxBridge() {
       message: 'Reset automático só existe no Linux (ponte olad). Nesta plataforma, confira '
         + 'se o "art-net to dmx.exe" está aberto e mostrando "Enttec open DMX interface selected".',
     };
+  }
+
+  // Primeiro tenta recuperar o FTDI pelo próprio OLA. Não exige sudo e resolve
+  // o estado mais comum durante a operação: o USB aparece, mas o handle libusb
+  // ficou inválido e a escrita DMX falha.
+  const pluginReset = await resetFtdiPlugin();
+  if (pluginReset.ok) {
+    const portAfterPluginReset = await isArtNetPortListening();
+    const devicesAfterPluginReset = await checkOlaDevices();
+    if (portAfterPluginReset && devicesAfterPluginReset.artnetUp && devicesAfterPluginReset.ftdiUp) {
+      return {
+        ok: true,
+        message: 'Plugin FTDI reaberto no OLA. Entrada Art-Net e saída SL3000/USB '
+          + 'confirmadas — o sinal deve estar de volta no palco.',
+      };
+    }
   }
 
   const { error: restartError, stderr: restartStderr } = await run(

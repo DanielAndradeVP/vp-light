@@ -6,9 +6,9 @@
     "notes": "Show base para o Fire. Salvar antes de sair!",
     "viewport": {
       "grid": {
-        "zoom": 2.3579476910000037,
-        "panX": 951.7858484159133,
-        "panY": 667.1654802481863
+        "zoom": 2.3579476910000117,
+        "panX": 645.8474178612256,
+        "panY": 665.6727590388414
       },
       "grid2": {
         "zoom": 2.143588810000004,
@@ -131,7 +131,7 @@
         "blue",
         "white"
       ],
-      "posX": -80,
+      "posX": -120,
       "posY": -240,
       "manufacturer": "Generico",
       "model": "ParLed Deluxe",
@@ -181,7 +181,7 @@
         "blue",
         "white"
       ],
-      "posX": 0,
+      "posX": 40,
       "posY": -240,
       "manufacturer": "Generico",
       "model": "ParLed Deluxe",
@@ -1175,52 +1175,6 @@
             }
           }
         },
-        "C": {
-          "name": "brut",
-          "color": "#00cccc",
-          "channels": {
-            "1": 255,
-            "6": 255,
-            "7": 255,
-            "12": 255,
-            "14": 255,
-            "15": 255,
-            "20": 255,
-            "22": 255,
-            "23": 255,
-            "33": 255,
-            "36": 255,
-            "38": 255,
-            "39": 255,
-            "49": 255,
-            "52": 255,
-            "54": 255,
-            "55": 255,
-            "60": 255,
-            "62": 255,
-            "63": 255,
-            "68": 255,
-            "70": 255,
-            "71": 255,
-            "74": 255,
-            "79": 255,
-            "80": 255,
-            "132": 111,
-            "134": 143,
-            "212": 127,
-            "214": 143,
-            "401": 255,
-            "402": 255
-          },
-          "customFunctions": {
-            "fixture_1780805067518_moving_head_beam_1": {
-              "tilt_invert": false
-            },
-            "fixture_1780805067518_moving_head_beam_2": {
-              "tilt_invert": false
-            }
-          }
-        },
         "V": {
           "name": "Loja",
           "color": "#ff6699",
@@ -1313,6 +1267,59 @@
             "134": 143,
             "212": 127,
             "214": 143
+          },
+          "customFunctions": {
+            "fixture_1780805067518_moving_head_beam_1": {
+              "tilt_invert": false
+            },
+            "fixture_1780805067518_moving_head_beam_2": {
+              "tilt_invert": false
+            }
+          }
+        },
+        "C": {
+          "name": "KATE",
+          "color": "#cccc00",
+          "channels": {
+            "1": 255,
+            "6": 255,
+            "7": 255,
+            "8": 170,
+            "12": 255,
+            "14": 255,
+            "15": 255,
+            "20": 255,
+            "22": 255,
+            "23": 255,
+            "33": 255,
+            "38": 255,
+            "39": 255,
+            "40": 170,
+            "49": 255,
+            "54": 255,
+            "55": 255,
+            "56": 170,
+            "60": 255,
+            "62": 255,
+            "63": 255,
+            "68": 255,
+            "70": 255,
+            "71": 255,
+            "74": 255,
+            "79": 255,
+            "80": 255,
+            "81": 170,
+            "123": 38,
+            "124": 255,
+            "125": 255,
+            "132": 41,
+            "134": 216,
+            "203": 17,
+            "204": 255,
+            "205": 255,
+            "210": 48,
+            "212": 45,
+            "214": 43
           },
           "customFunctions": {
             "fixture_1780805067518_moving_head_beam_1": {
@@ -2029,7 +2036,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00cccc"
+      "color": "#ffffff"
     },
     "mov-desc-branco": {
       "id": "mov-desc-branco",
@@ -2053,7 +2060,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#ff6699"
+      "color": "#ffffff"
     },
     "mov-desc-rib-reset": {
       "id": "mov-desc-rib-reset",
@@ -2065,7 +2072,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#ff8800"
+      "color": "#ffffff"
     },
     "mov-traj-mh-rib": {
       "id": "mov-traj-mh-rib",
@@ -2077,7 +2084,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#0000cc"
+      "color": "#ffffff"
     },
     "mov-traj-rib-alto": {
       "id": "mov-traj-rib-alto",
@@ -2089,7 +2096,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00aa00"
+      "color": "#ffffff"
     },
     "mov-desc-seq-fade": {
       "id": "mov-desc-seq-fade",
@@ -2101,7 +2108,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#ff6699"
+      "color": "#ffffff"
     },
     "mov-desc-sync-loop": {
       "id": "mov-desc-sync-loop",
@@ -2113,7 +2120,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#ff6699"
+      "color": "#ffffff"
     },
     "brut-pisca-lados": {
       "id": "brut-pisca-lados",
@@ -2149,7 +2156,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00cccc"
+      "color": "#ffffff"
     },
     "pisca-brut-chase": {
       "id": "pisca-brut-chase",
@@ -2185,7 +2192,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00cccc"
+      "color": "#ffffff"
     },
     "varredura-lateral-rapido": {
       "id": "varredura-lateral-rapido",
@@ -2221,7 +2228,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00cccc"
+      "color": "#ffffff"
     },
     "onda-longa-lenta": {
       "id": "onda-longa-lenta",
@@ -2233,7 +2240,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00cccc"
+      "color": "#ffffff"
     },
     "dueto-lenta": {
       "id": "dueto-lenta",
@@ -2269,7 +2276,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00aa00"
+      "color": "#ffffff"
     },
     "batida-ribalta-rapido": {
       "id": "batida-ribalta-rapido",
@@ -2281,7 +2288,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00aa00"
+      "color": "#ffffff"
     },
     "respiro-ribalta-lenta": {
       "id": "respiro-ribalta-lenta",
@@ -2305,7 +2312,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00aa00"
+      "color": "#ffffff"
     },
     "tesoura-rapido": {
       "id": "tesoura-rapido",
@@ -2317,7 +2324,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00aa00"
+      "color": "#ffffff"
     },
     "brut-full-baixo": {
       "id": "brut-full-baixo",
@@ -2365,7 +2372,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00cccc"
+      "color": "#ffffff"
     },
     "chase-cor-rapido": {
       "id": "chase-cor-rapido",
@@ -2377,7 +2384,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00aa00"
+      "color": "#ffffff"
     },
     "flash-blackout-rapido": {
       "id": "flash-blackout-rapido",
@@ -2425,7 +2432,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#0000cc"
+      "color": "#ffffff"
     },
     "pisca-parled-pingpong": {
       "id": "pisca-parled-pingpong",
@@ -2449,7 +2456,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#0000cc"
+      "color": "#ffffff"
     },
     "strobo-parled-lateral-vermelho": {
       "id": "strobo-parled-lateral-vermelho",
@@ -2485,7 +2492,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00aa00"
+      "color": "#ffffff"
     },
     "mov-rib-cobertura": {
       "id": "mov-rib-cobertura",
@@ -2497,7 +2504,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00cccc"
+      "color": "#ffffff"
     },
     "mov-rib-cobertura-sem-strobo": {
       "id": "mov-rib-cobertura-sem-strobo",
@@ -2509,7 +2516,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00cccc"
+      "color": "#ffffff"
     },
     "cobertura-mov-rib-par": {
       "id": "cobertura-mov-rib-par",
@@ -2521,7 +2528,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00cccc"
+      "color": "#ffffff"
     },
     "brut-pisca-combo-baixo": {
       "id": "brut-pisca-combo-baixo",
@@ -2545,7 +2552,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#0000cc"
+      "color": "#ffffff"
     },
     "altar-lenta-sem-ribalta": {
       "id": "altar-lenta-sem-ribalta",
@@ -2557,7 +2564,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#00cccc"
+      "color": "#ffffff"
     },
     "senoide-cor-parled": {
       "id": "senoide-cor-parled",
@@ -2569,7 +2576,7 @@
       "status": "estavel",
       "description": "",
       "tags": [],
-      "color": "#ff8800"
+      "color": "#ffffff"
     },
     "cor-mov-azul": {
       "id": "cor-mov-azul",
@@ -2617,7 +2624,7 @@
         "moving",
         "camada"
       ],
-      "color": "#cccc00"
+      "color": "#ffffff"
     },
     "cor-mov-roxo": {
       "id": "cor-mov-roxo",
@@ -2705,7 +2712,7 @@
         "moving",
         "camada"
       ],
-      "color": "#b7dede"
+      "color": "#ffffff"
     },
     "ribalta-sem-strobo": {
       "id": "ribalta-sem-strobo",
@@ -2755,7 +2762,7 @@
         "strobo",
         "camada"
       ],
-      "color": "#aa00aa"
+      "color": "#ffffff"
     },
     "velocidade-mov-rapida": {
       "id": "velocidade-mov-rapida",
@@ -2772,6 +2779,18 @@
         "camada"
       ],
       "color": "#ffd400"
+    },
+    "ribalta-cobertura-fixa": {
+      "id": "ribalta-cobertura-fixa",
+      "entry": "ribalta-cobertura-fixa.js",
+      "label": "ribalta-cobertura-fixa",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#000000"
     }
   },
   "scriptPages": {
@@ -2785,10 +2804,6 @@
             "type": "script",
             "id": "brut-fita-full"
           },
-          "F6": {
-            "type": "script",
-            "id": "brut-pisca-cruz"
-          },
           "F3": {
             "type": "script",
             "id": "pisca-brut-chase"
@@ -2797,37 +2812,41 @@
             "type": "script",
             "id": "brut-pisca-combo"
           },
-          "F4": {
+          "F10": {
             "type": "script",
-            "id": "pisca-brut-lados"
+            "id": "pisca-chase-brut-parled"
           },
-          "F5": {
-            "type": "script",
-            "id": "brut-full-baixo"
-          },
-          "F9": {
+          "F6": {
             "type": "script",
             "id": "pisca-parled-lados"
           },
           "F8": {
             "type": "script",
-            "id": "pisca-parled-pingpong"
+            "id": "onda-longa-lenta"
           },
-          "F7": {
+          "F9": {
             "type": "script",
-            "id": "brut-pisca-combo-baixo"
+            "id": "pendulo-lenta"
           },
-          "F10": {
+          "F4": {
             "type": "script",
-            "id": "pisca-chase-brut-parled"
-          },
-          "F11": {
-            "type": "script",
-            "id": "altar-lenta-prisma"
+            "id": "brut-full-baixo"
           },
           "F12": {
             "type": "script",
-            "id": "strobo-parled-lateral-vermelho"
+            "id": "mov-preset"
+          },
+          "F11": {
+            "type": "script",
+            "id": "mov-desc-seq-fade"
+          },
+          "F7": {
+            "type": "script",
+            "id": "altar-lenta"
+          },
+          "F5": {
+            "type": "script",
+            "id": "mov-desc-mh-brut"
           }
         }
       },
@@ -2836,22 +2855,6 @@
         "name": "Página 2",
         "order": 2,
         "slots": {
-          "F4": {
-            "type": "script",
-            "id": "pendulo-lenta"
-          },
-          "F5": {
-            "type": "script",
-            "id": "onda-longa-lenta"
-          },
-          "F6": {
-            "type": "script",
-            "id": "altar-lenta"
-          },
-          "F10": {
-            "type": "script",
-            "id": "mov-preset"
-          },
           "F7": {
             "type": "script",
             "id": "altar-lenta-sem-ribalta"
@@ -2860,29 +2863,37 @@
             "type": "script",
             "id": "cobertura-mov-rib-par"
           },
-          "F2": {
+          "F12": {
             "type": "script",
-            "id": "mov-rib-cobertura-sem-strobo"
+            "id": "senoide-cor-parled"
           },
-          "F8": {
+          "F2": {
             "type": "script",
             "id": "deitado-lenta"
           },
           "F3": {
             "type": "script",
-            "id": "mov-rib-cobertura"
-          },
-          "F9": {
-            "type": "script",
-            "id": "horizonte-lenta"
+            "id": "nevoa-lenta"
           },
           "F11": {
             "type": "script",
-            "id": "respiro-ribalta-lenta"
+            "id": "strobo-mov"
           },
-          "F12": {
+          "F6": {
             "type": "script",
-            "id": "senoide-cor-parled"
+            "id": "cor-mov-amarelo"
+          },
+          "F8": {
+            "type": "script",
+            "id": "mov-desc-sync-loop"
+          },
+          "F9": {
+            "type": "script",
+            "id": "frost-mov"
+          },
+          "F10": {
+            "type": "script",
+            "id": "mov-desc-full-reset"
           }
         }
       },
@@ -2891,49 +2902,37 @@
         "name": "Página 3",
         "order": 3,
         "slots": {
-          "F12": {
-            "type": "script",
-            "id": "mov-desc-seq-fade"
-          },
-          "F4": {
-            "type": "script",
-            "id": "strobo-cruzado-rapido"
-          },
-          "F5": {
-            "type": "script",
-            "id": "prisma-quebrado-rapido"
-          },
-          "F6": {
-            "type": "script",
-            "id": "tesoura-rapido"
-          },
-          "F7": {
-            "type": "script",
-            "id": "chase-cor-rapido"
-          },
-          "F8": {
-            "type": "script",
-            "id": "gobo-circulo-rapido"
-          },
-          "F3": {
-            "type": "script",
-            "id": "batida-ribalta-rapido"
-          },
           "F1": {
             "type": "script",
             "id": "pisca-parled-lados-vermelho"
           },
-          "F2": {
+          "F4": {
+            "type": "script",
+            "id": "mov-desc-rib-reset"
+          },
+          "F7": {
             "type": "script",
             "id": "mov-traj-rib-alto"
           },
+          "F8": {
+            "type": "script",
+            "id": "respiro-ribalta-lenta"
+          },
           "F9": {
             "type": "script",
-            "id": "nevoa-lenta"
+            "id": "batida-ribalta-rapido"
+          },
+          "F10": {
+            "type": "script",
+            "id": "ribalta-cobertura-fixa"
           },
           "F11": {
             "type": "script",
-            "id": "cor-mov-amarelo"
+            "id": "ribalta-sem-strobo"
+          },
+          "F2": {
+            "type": "script",
+            "id": "mov-traj-mh-rib"
           }
         }
       },

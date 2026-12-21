@@ -137,7 +137,15 @@ function mappedValueResult(deps, fixture, profile, fixtureId, capability, reques
   if (!keyLookup.found || !keyLookup.value || typeof keyLookup.value !== 'object') {
     return failure(fixtureId, capability, 'VALUE_NOT_SUPPORTED', requestedValue, `Valor "${requestedValue}" não suportado`);
   }
-  const valueLookup = normalizedLookup(keyLookup.value, requestedValue);
+  let valueLookup = normalizedLookup(keyLookup.value, requestedValue);
+  // Prism e frost são capacidades ligáveis/desligáveis, mas os shows antigos
+  // persistem apenas o valor de ligado. Aceitar o desligamento explicitamente
+  // evita obrigar cada show a duplicar a chave "desligado": 0.
+  if (!valueLookup.found
+      && (capability === 'prism' || capability === 'frost')
+      && ['desligado', 'off', '0'].includes(normalizeKey(requestedValue))) {
+    valueLookup = { found: true, value: 0 };
+  }
   if (!valueLookup.found) {
     return failure(fixtureId, capability, 'VALUE_NOT_SUPPORTED', requestedValue, `Valor "${requestedValue}" não suportado`);
   }

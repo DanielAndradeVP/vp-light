@@ -804,6 +804,8 @@ function QuickDispatchPanel({ currentPage }) {
   async function handleTogglePageScript(sceneKey) {
     if (!pageScripts[sceneKey]) return;
     const result = await window.vp.togglePageScript?.(currentPage, sceneKey);
+    // Playground 3D: o script foi só pro preview — estado do palco não mudou.
+    if (result?.preview) return;
     if (result?.ok === true) {
       setPageScripts(prev => ({ ...prev, [sceneKey]: { ...prev[sceneKey], running: result.running } }));
     } else {

@@ -25,6 +25,7 @@ const show         = require('./show');
 const scriptLibraryLogic = require('./scriptLibrary');
 const scriptWatcherLogic = require('./scriptWatcherLogic');
 const interpolator = require('./engine/interpolator');
+const { createPreviewEngine } = require('./engine/previewEngine');
 const {
   buildChannelOffsetMap: buildFixtureChannelOffsetMap,
   normalizeShowFixtureOffsets,
@@ -48,6 +49,19 @@ process.on('uncaughtException', (err) => {
 process.on('unhandledRejection', (reason) => {
   console.error('[main] unhandledRejection — processo continua rodando:', reason);
 });
+
+// Playground 3D: mini-motor isolado que roda UM script só para a janela 3D.
+// Nunca toca compositor/universe/interpolator do palco (ver engine/previewEngine.js).
+const previewEngine = createPreviewEngine({
+  getDisabledChannels: () => getDisabledFixtureChannelSet(),
+  onAutoStop: ({ type, label, message }) => {
+    console.warn(`[playground] preview de "${label}" desligado (${type}): ${message}`);
+    previewLastError = { label, message };
+    broadcastPreviewStatus();
+  },
+});
+let previewLastError = null;
+let previewSource = null; // { previewId, absPath, label } — para o hot-reload do preview
 
 const isDev = !app.isPackaged;
 const DEFAULT_SHOW = path.join(__dirname, '..', 'shows', 'vp.show.json');
@@ -217,9 +231,11 @@ function createWindow() {
 // Janela independente do visualizador 3D (Fase 1: apenas fundo preto, sem fixtures).
 // Não tem parent fixo — pode ser movida para outro monitor livremente e fechá-la
 // não afeta a janela principal nem a operação DMX em curso.
-function createViewer3DWindow() {
+// `focus: false` (Playground 3D): abre/mostra o 3D sem roubar o foco do teclado da
+// janela principal — senão Enter e F-keys passariam a cair na janela 3D.
+function createViewer3DWindow({ focus = true } = {}) {
   if (viewer3DWindow) {
-    viewer3DWindow.focus();
+    if (focus) viewer3DWindow.focus();
     lastViewer3DScriptLabelsKey = '';
     broadcastActiveScriptsToViewer3DIfChanged();
     return viewer3DWindow;
@@ -232,12 +248,14 @@ function createViewer3DWindow() {
     title: 'vp-light 3D — Vida e Paz',
     icon: appIcon,
     backgroundColor: '#000000',
+    show: focus,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, 'preload.js'),
     },
   });
+  if (!focus) viewer3DWindow.once('ready-to-show', () => viewer3DWindow?.showInactive());
 
   if (isDev) {
     viewer3DWindow.loadURL('http://localhost:5173/viewer3d.html');
@@ -247,6 +265,7 @@ function createViewer3DWindow() {
 
   viewer3DWindow.on('closed', () => {
     viewer3DWindow = null;
+    if (previewEngine.isArmed()) setPreviewArmed(false); // sem 3D, não existe Playground invisível
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('viewer3d:closed');
   });
 
@@ -260,6 +279,10 @@ function createViewer3DWindow() {
 
 // Nomes dos scripts em execução (F-keys, page-scripts, passo atual de macro).
 function getActiveScriptLabelsForViewer3D() {
+  if (previewEngine.isArmed()) {
+    const { label } = previewEngine.getStatus();
+    return [label ? `PLAYGROUND: ${label}` : 'PLAYGROUND — aperte um script'];
+  }
   const labels = [];
   const library = show.getShow()?.scriptLibrary || {};
   for (const [scriptId, running] of Object.entries(runningScripts)) {
@@ -296,9 +319,12 @@ function broadcastActiveScriptsToViewer3DIfChanged() {
 // Envia o universo DMX (512 canais) para a janela 3D a cada frame da engine.
 // Aproveita o ciclo existente de 40ms (engine.onFrame) — nenhum loop novo.
 // Se a janela 3D não estiver aberta, ignora silenciosamente.
+// Com o Playground armado, o 3D recebe o universo do PREVIEW no lugar do palco. O
+// preview é calculado aqui, depois do sendArtDMX deste frame — o palco já foi enviado.
 function broadcastDmxUniverseToViewer3D(universeBuffer) {
   if (!viewer3DWindow || viewer3DWindow.isDestroyed()) return;
-  viewer3DWindow.webContents.send('dmx-universe', Array.from(universeBuffer));
+  const frame = previewEngine.isArmed() ? previewEngine.renderFrame() : universeBuffer;
+  viewer3DWindow.webContents.send('dmx-universe', Array.from(frame));
   broadcastActiveScriptsToViewer3DIfChanged();
 }
 
@@ -538,6 +564,7 @@ ipcMain.handle('show:load', async (_, filePath) => {
     // Para F-Keys, page-scripts e macros do show anterior — evita camadas fantasmas
     // do show antigo sobrevivendo sobre o universo do show novo.
     stopAllRunningScripts('show:load');
+    if (previewEngine.isArmed()) setPreviewArmed(false);
     const data = show.loadShow(targetPath);
     loadPageScriptMeta();
     loadMacros();
@@ -769,7 +796,9 @@ function initializeOffsets() {
   const fixtures = current?.fixtures || [];
   const offsetMap = buildChannelOffsetMap();
   universe.setChannelOffsets(offsetMap);
-  interpolator.configure(buildInterpolatorConfig());
+  const interpolatorConfig = buildInterpolatorConfig();
+  interpolator.configure(interpolatorConfig);
+  previewEngine.configureInterpolator(interpolatorConfig);
   ribaltaPhysicalCalib.configureFromFixtures(fixtures, isFixtureEnabled);
 }
 
@@ -1076,9 +1105,11 @@ function resolveAdapterValue(fixtureId, alias, adapterKey, logicalValue) {
 }
 
 // API exposta na sandbox de scripts ao lado de SetChannel e getChannel.
-function buildScriptSandbox(buffer, touched, controlledMask) {
+// `isLocked`: padrão = scene-lock da cena ao vivo. O Playground 3D passa () => false,
+// porque o preview é puro (não mistura com a cena do palco).
+function buildScriptSandbox(buffer, touched, controlledMask, { isLocked = compositor.isSceneLockedChannel } = {}) {
   const SetChannel = (ch, val) => {
-    if (compositor.isSceneLockedChannel(ch)) return;
+    if (isLocked(ch)) return;
     if (ch < 1 || ch > 512) return;
     const idx = ch - 1;
     buffer[idx] = Math.max(0, Math.min(255, Math.round(Number(val))));
@@ -1169,8 +1200,8 @@ const CALL_ON_START = new vm.Script('OnStart();', { filename: 'vp-light:call-ons
 const CALL_ON_EXECUTE = new vm.Script('OnExecute();', { filename: 'vp-light:call-onexecute.js' });
 const CALL_ON_TERMINATE = new vm.Script('OnTerminate();', { filename: 'vp-light:call-onterminate.js' });
 
-function compileScriptContext(code, buffer, touched, controlledMask) {
-  const { SetChannel, getChannel, adapter } = buildScriptSandbox(buffer, touched, controlledMask);
+function compileScriptContext(code, buffer, touched, controlledMask, sandboxOptions) {
+  const { SetChannel, getChannel, adapter } = buildScriptSandbox(buffer, touched, controlledMask, sandboxOptions);
   const context = vm.createContext({ SetChannel, getChannel, adapter });
   const definitionScript = new vm.Script(code, { filename: 'vp-light:script.js' });
   definitionScript.runInContext(context, { timeout: SCRIPT_HOOK_TIMEOUT_MS });
@@ -1327,11 +1358,105 @@ ipcMain.handle('script:clear', (_, pageId, fkey) => {
   return { ok: true };
 });
 
+// ─── PLAYGROUND 3D ───────────────────────────────────────────────────────────
+// Com o Playground armado, TODO toggle de script (F-key, botão de função, page-script,
+// Painel de Operação) é desviado para cá antes de tocar runningScripts/compositor.
+// O script roda numa instância nova, só no previewEngine, e o resultado vai só pro 3D.
+
+function getPreviewStatus() {
+  return { ...previewEngine.getStatus(), lastError: previewLastError };
+}
+
+function broadcastPreviewStatus() {
+  const status = getPreviewStatus();
+  for (const win of [mainWindow, viewer3DWindow]) {
+    if (win && !win.isDestroyed()) win.webContents.send('preview:status', status);
+  }
+  lastViewer3DScriptLabelsKey = '';
+  broadcastActiveScriptsToViewer3DIfChanged();
+}
+
+function setPreviewArmed(armed) {
+  if (armed) {
+    previewLastError = null;
+    previewEngine.arm();
+    createViewer3DWindow({ focus: false });
+  } else {
+    previewEngine.disarm();
+    previewSource = null;
+  }
+  broadcastPreviewStatus();
+  return { ok: true, ...getPreviewStatus() };
+}
+
+function compilePreviewLayer(absPath) {
+  return compileScriptForSwap(absPath, { isLocked: () => false });
+}
+
+/**
+ * Liga/troca/desliga o script do preview. Apertar o script que já está em preview limpa
+ * o preview (o Playground continua armado). Nunca altera o estado do palco.
+ */
+function togglePreviewScript(previewId, absPath, label) {
+  if (previewEngine.isPreviewing(previewId)) {
+    previewEngine.clearScript();
+    previewSource = null;
+    broadcastPreviewStatus();
+    return { ok: true, preview: true, previewRunning: false, scriptId: previewId };
+  }
+  const compiled = compilePreviewLayer(absPath);
+  if (!compiled.ok) {
+    previewLastError = { label, message: compiled.error };
+    broadcastPreviewStatus();
+    return { ok: false, preview: true, error: compiled.error, stage: compiled.stage, scriptId: previewId };
+  }
+  previewEngine.setScript({
+    scriptId: previewId,
+    label,
+    buffer: compiled.buffer,
+    touched: compiled.touched,
+    context: compiled.context,
+  });
+  previewSource = { previewId, absPath, label };
+  previewLastError = null;
+  broadcastPreviewStatus();
+  return { ok: true, preview: true, previewRunning: true, scriptId: previewId };
+}
+
+/** Hot-reload do preview: salvar o arquivo do script em preview recompila só o preview. */
+function reloadPreviewIfMatches(canonicalPath) {
+  if (!previewSource || !previewEngine.isPreviewing(previewSource.previewId)) return;
+  const previewCanonical = scriptWatcherLogic.canonicalScriptPath(SCRIPTS_DIR, previewSource.absPath);
+  const isCascade =
+    (canonicalPath === 'mov-preset.js' && scriptPrependsMovPreset(previewSource.absPath)) ||
+    (canonicalPath === 'fire-base.js' && scriptPrependsFireBase(previewSource.absPath));
+  if (previewCanonical !== canonicalPath && !isCascade) return;
+  const compiled = compilePreviewLayer(previewSource.absPath);
+  if (!compiled.ok) {
+    previewLastError = { label: previewSource.label, message: compiled.error };
+    console.error(`[playground] falha ao recarregar preview (${compiled.stage}): ${compiled.error} — mantendo versão anterior.`);
+    broadcastPreviewStatus();
+    return;
+  }
+  previewEngine.setScript({
+    scriptId: previewSource.previewId,
+    label: previewSource.label,
+    buffer: compiled.buffer,
+    touched: compiled.touched,
+    context: compiled.context,
+  });
+  previewLastError = null;
+  broadcastPreviewStatus();
+}
+
+ipcMain.handle('preview:setArmed', (_, armed) => setPreviewArmed(!!armed));
+ipcMain.handle('preview:getStatus', () => getPreviewStatus());
+
 function scriptLayerId(scriptId) {
   return `script:${scriptId}`;
 }
 
-function compileScriptForSwap(absPath) {
+function compileScriptForSwap(absPath, sandboxOptions) {
   let code;
   try {
     code = readScriptCode(absPath);
@@ -1343,7 +1468,7 @@ function compileScriptForSwap(absPath) {
   const controlledMask = new Uint8Array(512);
   let ctx;
   try {
-    ctx = compileScriptContext(code, buffer, touched, controlledMask);
+    ctx = compileScriptContext(code, buffer, touched, controlledMask, sandboxOptions);
   } catch (e) {
     return { ok: false, stage: 'compile', error: e.message };
   }
@@ -1449,6 +1574,11 @@ function toggleScriptById(scriptId, options = {}) {
   const current = show.getShow();
   if (!current?.scriptLibrary?.[scriptId]) {
     return { ok: false, error: `Script "${scriptId}" não está na biblioteca.` };
+  }
+  // Playground armado: desvia ANTES de qualquer stop/start do palco.
+  if (previewEngine.isArmed()) {
+    const entry = current.scriptLibrary[scriptId];
+    return togglePreviewScript(scriptId, path.join(SCRIPTS_DIR, entry.entry), entry.label || scriptId);
   }
   let result;
   if (runningScripts[scriptId]) {
@@ -1893,6 +2023,7 @@ function handleScriptAddOrChange(absPath) {
 
   if (!wasRenameCorrelated) {
     reloadRunningConsumersOfEntry(canonicalPath);
+    reloadPreviewIfMatches(canonicalPath);
   }
 
   emitScriptsChanged();
@@ -2059,6 +2190,12 @@ ipcMain.handle('page_script:clear', (_, pageId, sceneKey) => {
 ipcMain.handle('page_script:toggle', (_, pageId, sceneKey) => {
   pageId = normalizePageId(pageId);
   const k = psKey(pageId, sceneKey);
+  // Playground armado: desvia ANTES de qualquer stop/start do palco.
+  if (previewEngine.isArmed()) {
+    const previewMeta = pageScriptMeta[pageId]?.[sceneKey];
+    if (!previewMeta) return { ok: false, preview: true, error: 'Nenhum script nesta tecla' };
+    return togglePreviewScript(`page:${k}`, previewMeta.file, previewMeta.name || sceneKey);
+  }
   if (runningPageScripts[k]) {
     stopRunningPageScript(pageId, sceneKey, 'toggle');
     return { ok: true, running: false };

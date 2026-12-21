@@ -325,6 +325,9 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
 
   const [blackoutActive, setBlackoutActive] = useState(false);
   const [viewer3DActive, setViewer3DActive] = useState(false);
+  // Playground 3D: estado mora no main; aqui só espelhamos via preview:status.
+  const [previewStatus, setPreviewStatus] = useState({ armed: false, scriptId: null, label: null, lastError: null });
+  const previewArmedRef = useRef(false);
   const [artNetFrozen, setArtNetFrozen] = useState(false);
   const [dmxBridgeResetting, setDmxBridgeResetting] = useState(false);
   const [toast, setToast] = useState(null); // string | null
@@ -483,6 +486,43 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
     const unsubscribe = window.vp.onViewer3DClosed(() => setViewer3DActive(false));
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    function applyPreviewStatus(status) {
+      if (!status) return;
+      previewArmedRef.current = !!status.armed;
+      setPreviewStatus(status);
+      if (status.armed) setViewer3DActive(true);
+    }
+    window.vp?.previewGetStatus?.().then(applyPreviewStatus).catch(() => {});
+    const unsubscribe = window.vp?.onPreviewStatus?.(applyPreviewStatus);
+    return () => unsubscribe?.();
+  }, []);
+
+  // Liga/desliga o Playground 3D (botão e tecla Enter). Com ele ligado, todo script
+  // apertado roda só no 3D — o main desvia o toggle antes de tocar o palco.
+  const handleTogglePlayground = useCallback(async () => {
+    if (!window.vp?.previewSetArmed) {
+      setToast('Playground 3D indisponível — reinicie o VP Light para carregar a versão nova.');
+      setTimeout(() => setToast(null), 4000);
+      return;
+    }
+    try {
+      const status = await window.vp.previewSetArmed(!previewArmedRef.current);
+      if (status) {
+        previewArmedRef.current = !!status.armed;
+        setPreviewStatus(status);
+        if (status.armed) setViewer3DActive(true);
+      }
+    } catch (e) {
+      console.error('[vp] previewSetArmed IPC error:', e);
+    }
+  }, []);
+
+  function showPreviewError(result) {
+    setToast(`Playground: ${result?.error || 'falha ao carregar o script'}`);
+    setTimeout(() => setToast(null), 4000);
+  }
 
   // Sincroniza o botão com o estado real do main (hot reload do renderer não reseta o main).
   useEffect(() => {
@@ -1076,6 +1116,8 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
       console.error('[vp] toggleScript IPC error:', pageId, fkey, e);
       return;
     }
+    // Resultado do Playground: nada mudou no palco — não reaplicar cena.
+    if (result?.preview) { if (!result.ok) showPreviewError(result); return; }
     if (!result?.ok) {
       console.warn('[vp] toggleScript falhou:', fkey, result?.error);
       return;
@@ -1102,6 +1144,8 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
       console.error('[vp] toggleScriptById IPC error:', button.scriptId, e);
       return;
     }
+    // Resultado do Playground: nada mudou no palco — não reaplicar cena.
+    if (result?.preview) { if (!result.ok) showPreviewError(result); return; }
     if (!result?.ok) {
       const msg = result?.error || 'erro desconhecido';
       console.warn('[vp] botão de função falhou:', button.id, msg);
@@ -1151,6 +1195,8 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
 
   async function handleTogglePageScript(sceneKey) {
     const result = await window.vp.togglePageScript(currentPageId, sceneKey);
+    // Resultado do Playground: nada mudou no palco — não reaplicar cena nem marcar "rodando".
+    if (result?.preview) { if (!result.ok) showPreviewError(result); return; }
     if (result?.ok) {
       setPageScripts(prev => ({ ...prev, [sceneKey]: { ...prev[sceneKey], running: result.running } }));
       if (!result.running) {
@@ -1412,6 +1458,13 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
 
     if (isEditableTarget) return;
     if (e.repeat) return;
+    // Enter: liga/desliga o Playground 3D. preventDefault é obrigatório — sem ele o
+    // navegador "clica" o botão em foco (ex.: um F-key) e liga esse script no palco.
+    if (e.key === 'Enter' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      handleTogglePlayground();
+      return;
+    }
     // Ctrl+1/2/3 escolhem qual lista de scripts (F1–F12) fica "em uso". Antes era
     // 1/2/3 puro, mas os números passaram a ser dos botões de função do painel
     // esquerdo; o dígito continua o mesmo, só ganhou Ctrl.
@@ -1471,7 +1524,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
       }
       return;
     }
-  }, [currentPageNumber, handleActivateScene, handleActivateFunctionButton, handleBlackout, handleDeselectScene, handleToggleArtNetFreeze, handleToggleScript, setCurrentPage, scriptListPages, activeScriptListIndex, scriptListModeEnabled]);
+  }, [currentPageNumber, handleActivateScene, handleActivateFunctionButton, handleBlackout, handleDeselectScene, handleToggleArtNetFreeze, handleToggleScript, handleTogglePlayground, setCurrentPage, scriptListPages, activeScriptListIndex, scriptListModeEnabled]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKey);
@@ -1876,6 +1929,17 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
         }
       `}</style>
 
+      {previewStatus.armed && (
+        <div style={{
+          background:'#7c3aed', color:'#ffffff', textAlign:'center',
+          padding:'4px 8px', fontSize:13, fontWeight:700, letterSpacing:0.5, flex:'0 0 auto',
+        }}>
+          PLAYGROUND 3D LIGADO — scripts NÃO vão pro palco
+          {previewStatus.label ? ` · no 3D: ${previewStatus.label}` : ' · aperte um script'}
+          {' · Enter para sair'}
+        </div>
+      )}
+
       {/* TOPO */}
       <div style={{ display:'flex', alignItems:'center', gap:4, padding:'0 8px', background:'#24343a', color:'#ffffff', borderBottom:'1px solid #8db8b8', boxShadow:'none', minHeight:48 }}>
         <span style={{ fontWeight:700, fontSize:16, color:'#ffffff', letterSpacing:'1.5px', marginRight:8 }}>VP·LIGHT</span>
@@ -1914,6 +1978,14 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
         )}
         <TopBtn onClick={handleOpen3DViewer} active={viewer3DActive}>
           {viewer3DActive ? '3D (aberto)' : '3D'}
+        </TopBtn>
+        <TopBtn
+          onClick={handleTogglePlayground}
+          active={previewStatus.armed}
+          accentActive={previewStatus.armed}
+          title="Playground 3D: o próximo script que você apertar roda SÓ no 3D, nunca no palco. (Enter)"
+        >
+          {previewStatus.armed ? '🎮 PLAYGROUND ON' : '🎮 Playground 3D'}
         </TopBtn>
         <TopBtn onClick={handleToggleArtNetFreeze} active={artNetFrozen} danger={artNetFrozen} title="Congela o envio Art-Net para o palco. O viewer 3D continua funcionando normalmente. (Ctrl+Espaço ou +)">
           {artNetFrozen ? '❄ PALCO CONGELADO' : '❄ CONGELAR PALCO'}
@@ -2845,10 +2917,13 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
           const ps = pageScripts[key];
           const isActive = !!scene && activeScenes.some(activeRef => activeSceneMatches(activeRef, currentPageId, key));
           const psRunning = ps?.running;
+          const psInPreview = !!ps && previewStatus.armed && previewStatus.scriptId === `page:${currentPageId}:${key}`;
           // Tecla com script segue a MESMA lógica visual da tecla de cena:
           // rodando = borda forte teal (como cena ativa); presente = borda branca.
           const bg = ps ? theme.colors.bgDarker : (scene?.color || '#000000');
-          const borderStyle = ps
+          const borderStyle = psInPreview
+            ? `3px dashed ${PLAYGROUND_COLOR}`
+            : ps
             ? (psRunning ? `4px solid ${theme.colors.scriptRunning}` : `1px solid ${theme.colors.text}`)
             : (isActive
               ? '3px solid #b7dede'
@@ -2968,6 +3043,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
               {FKEYS.map(fkey => {
                 const script = rowScripts[fkey];
                 const isRunning = script?.running;
+                const isInPreview = !!script && previewStatus.armed && previewStatus.scriptId === script.scriptId;
                 const fKeyStyle = theme.components.fKeyButton;
                 // Rodando: preenche o botão inteiro de amarelo (em vez de só uma borda) —
                 // fica óbvio de longe qual script está ativo. Parado: volta pra cor normal
@@ -2994,7 +3070,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
                       boxSizing:'border-box',
                       cursor: page ? 'pointer' : 'default',
                       background: fKeyBg,
-                      border: fKeyStyle.border,
+                      border: isInPreview ? `3px dashed ${PLAYGROUND_COLOR}` : fKeyStyle.border,
                       color: fKeyTextColor,
                       boxShadow:'none',
                       outline:'none',
@@ -3921,9 +3997,12 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
   );
 }
 
-function TopBtn({ onClick, children, danger, disabled, active, accentActive }) {
+// Cor de destaque do Playground 3D (script em preview só no 3D).
+const PLAYGROUND_COLOR = '#a78bfa';
+
+function TopBtn({ onClick, children, danger, disabled, active, accentActive, title }) {
   return (
-    <button onClick={disabled ? undefined : onClick} disabled={disabled} style={{
+    <button onClick={disabled ? undefined : onClick} disabled={disabled} title={title} style={{
       minHeight:36, padding:'0 16px', borderRadius:4,
       fontFamily:theme.typography.fontFamily,
       fontSize:theme.typography.button.fontSize,
