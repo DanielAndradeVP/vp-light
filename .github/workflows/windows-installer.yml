@@ -1,0 +1,38 @@
+name: instalador Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/distribuicao-windows']
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:win
+      # O programa empacotado tem de rodar a CLI e carregar o driver FTDI no Windows.
+      - name: conferir o programa empacotado
+        shell: pwsh
+        run: |
+          $app = "release\win-unpacked\VP Light.exe"
+          $env:ELECTRON_RUN_AS_NODE = "1"
+          $env:VPLIGHT_DATA_DIR = "$env:RUNNER_TEMP\vplight"
+          New-Item -ItemType Directory -Force "$env:VPLIGHT_DATA_DIR\show", "$env:VPLIGHT_DATA_DIR\scripts" | Out-Null
+          Copy-Item resources\defaults\show\vp.show.json "$env:VPLIGHT_DATA_DIR\show\"
+          Copy-Item resources\defaults\scripts\* "$env:VPLIGHT_DATA_DIR\scripts\"
+          $out = & $app "$PWD\release\win-unpacked\resources\app.asar\electron\cli\vpl.js" doctor | Out-String
+          Write-Host $out
+          if ($out -match "Cannot find module") { throw "driver FTDI não foi empacotado" }
+          if (-not ($out | ConvertFrom-Json).ok) { throw "doctor falhou" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VPLight-Setup
+          path: release/VPLight-Setup-*.exe
+          if-no-files-found: error

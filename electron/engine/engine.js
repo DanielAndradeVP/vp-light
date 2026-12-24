@@ -9,7 +9,7 @@
  */
 
 const { getUniverse } = require('./universe');
-const { sendArtDMX, closeSocket } = require('./artnet');
+const outputs = require('../outputs');
 const compositor    = require('./compositor');
 const interpolator  = require('./interpolator');
 const ribaltaDebug  = require('./ribaltaDebug');
@@ -68,9 +68,9 @@ function start() {
     // Art-Net: tilt físico calibrado; onFrame abaixo usa universo lógico (3D inalterado).
     _t0 = performance.now();
     try {
-      sendArtDMX(ribaltaPhysicalCalib.getPhysicalUniverseForArtNet(getUniverse()));
+      outputs.send(ribaltaPhysicalCalib.getPhysicalUniverseForArtNet(getUniverse()));
     } catch (e) {
-      console.error('[engine] erro ao enviar Art-Net:', e.message);
+      console.error('[engine] erro ao enviar DMX:', e.message);
     }
     _stageStats.artnet.record(performance.now() - _t0);
 
@@ -109,7 +109,7 @@ function stop() {
   if (!intervalId) return;
   clearInterval(intervalId);
   intervalId = null;
-  closeSocket();
+  outputs.close();
   console.log(`[engine] parado após ${frameCount} frames`);
 }
 

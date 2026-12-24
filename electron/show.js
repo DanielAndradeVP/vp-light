@@ -424,6 +424,10 @@ function getFixtureChannelByAlias(fixture, alias) {
   return index === -1 ? null : (Number(fixture.startChannel) || 1) + index;
 }
 
+function getShowPath() {
+  return currentShowPath;
+}
+
 function getStartupChannels() {
   const fixtures = currentShow?.fixtures || [];
   const startupChannels = {};
@@ -475,7 +479,7 @@ function updateScene(pageId, sceneKey, sceneData) {
 }
 
 module.exports = {
-  loadShow, saveShow, saveShowAs, getShow, getStartupChannels, getDefaultStartupScene, updateScene, validateFixtures,
+  loadShow, saveShow, saveShowAs, getShow, getShowPath, getStartupChannels, getDefaultStartupScene, updateScene, validateFixtures,
   SCRIPT_SCHEMA_VERSION, MIN_SCRIPT_PAGES, slugifyScriptId, isSafeRelativeEntry,
   createDefaultScriptPages, normalizeScriptPages, migrateLegacyScriptsToLibrary,
 };

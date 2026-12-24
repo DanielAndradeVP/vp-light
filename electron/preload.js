@@ -8,6 +8,21 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('vp', {
+  // ─── SETUP / ASSISTENTE ────────────────────────────────────
+  getSetup: () => ipcRenderer.invoke('setup:get'),
+  setConfigMode: (enabled) => ipcRenderer.invoke('setup:setConfigMode', enabled),
+  openFolder: (which) => ipcRenderer.invoke('setup:openFolder', which),
+  onSetupChanged: (callback) => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('setup:changed', listener);
+    return () => ipcRenderer.removeListener('setup:changed', listener);
+  },
+  onShowChanged: (callback) => {
+    const listener = (_event, data, change) => callback(data, change);
+    ipcRenderer.on('show:changed', listener);
+    return () => ipcRenderer.removeListener('show:changed', listener);
+  },
+
   closeApp: () => ipcRenderer.invoke('window:closeApp'),
   onWindowCloseRequested: (callback) => {
     const listener = () => callback();

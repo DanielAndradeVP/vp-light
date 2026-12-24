@@ -44,6 +44,8 @@ export default function Viewer3D() {
 
     handleResize();
     viewer.start();
+    window.vp?.getShow?.().then((result) => viewer.setPatch(result?.show?.fixtures)).catch(() => {});
+    const unsubscribeShow = window.vp?.onShowChanged?.((show) => viewer.setPatch(show?.fixtures));
     window.addEventListener('resize', handleResize);
 
     const unsubscribeDmxUniverse = window.vp?.onDmxUniverse?.((channels) => {
@@ -58,6 +60,7 @@ export default function Viewer3D() {
       window.removeEventListener('resize', handleResize);
       unsubscribeDmxUniverse?.();
       unsubscribeActiveScripts?.();
+      unsubscribeShow?.();
       viewer.dispose();
     };
   }, []);

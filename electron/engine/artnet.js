@@ -190,6 +190,19 @@ function isFrozen() {
   return _frozen;
 }
 
+// ─── Universo ───────────────────────────────────────────────────────────────
+
+/** Universo Art-Net (15 bits) gravado no cabeçalho: SubUni no byte 14, Net no 15. */
+function setUniverse(universe) {
+  const n = Number.isInteger(universe) && universe >= 0 && universe <= 32767 ? universe : 0;
+  packet[14] = n & 0xff;
+  packet[15] = (n >> 8) & 0x7f;
+}
+
+function getUniverseNumber() {
+  return packet[14] | (packet[15] << 8);
+}
+
 // ─── Envio ──────────────────────────────────────────────────────────────────
 
 function _transmitPacket() {
@@ -294,4 +307,4 @@ function closeSocket() {
   console.log('[artnet] sockets fechados');
 }
 
-module.exports = { sendArtDMX, flushArtDMX, closeSocket, getActiveInterfaces, setFrozen, isFrozen };
+module.exports = { sendArtDMX, flushArtDMX, closeSocket, getActiveInterfaces, setFrozen, isFrozen, setUniverse, getUniverseNumber };

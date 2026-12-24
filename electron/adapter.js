@@ -67,6 +67,8 @@ const STANDARD_RGB_COLORS = {
   yellow:  { r: 255, g: 255, b: 0   },
   cyan:    { r: 0,   g: 255, b: 255 },
   magenta: { r: 255, g: 0,   b: 255 },
+  orange:  { r: 255, g: 96,  b: 0   },
+  pink:    { r: 255, g: 0,   b: 128 },
   // 'purple' é alias intencional de magenta (mesmo par r/b), para casar com o
   // nome já usado nas tabelas de color_wheel dos moving heads ('purple').
   purple:  { r: 255, g: 0,   b: 255 },

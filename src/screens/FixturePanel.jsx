@@ -5,6 +5,7 @@
 import React, { useState, useEffect } from 'react';
 import { useShow } from '../store/showStore.js';
 import FixtureEditor from './FixtureEditor.jsx';
+import { toggleConfigMode, useSetupState } from '../components/SetupBanner.jsx';
 
 const TABS = [
   'Aparelhos',
@@ -32,6 +33,7 @@ const MIN_VISUAL_ROWS = 32;
 
 export default function FixturePanel({ onClose }) {
   const { show, addFixture, removeFixture, duplicateFixture, saveShow } = useShow();
+  const setup = useSetupState();
   const [selectedId, setSelectedId] = useState(null);
   const [editorFixtureId, setEditorFixtureId] = useState(null); // null = fechado, 'new' = novo, id = editar
   const [newFixtureDraft, setNewFixtureDraft] = useState(null);
@@ -214,6 +216,9 @@ export default function FixturePanel({ onClose }) {
         </div>
 
         <div style={{ width:170, minWidth:170, maxWidth:170, background:'#24343a', color:'#ffffff', borderLeft:'1px solid #8db8b8', display:'flex', flexDirection:'column', padding:6, gap:4, overflow:'hidden', fontFamily:'Arial, Helvetica, sans-serif', boxSizing:'border-box' }}>
+          <SideButton onClick={() => toggleConfigMode(setup)} disabled={!setup}>
+            {setup?.configMode ? 'Sair do Modo Configuração' : 'Modo Configuração (assistente)'}
+          </SideButton>
           <SideButton disabled>Novo aparelho/localizar canais</SideButton>
           <SideButton onClick={handleNew}>Criar novo aparelho (Manual)</SideButton>
           <SideButton onClick={() => window.vp.openFixtureTemplate()}>Criar novo aparelho (AI)</SideButton>

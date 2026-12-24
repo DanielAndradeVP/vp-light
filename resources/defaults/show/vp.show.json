@@ -1,0 +1,283 @@
+{
+  "version": "1.0",
+  "meta": {
+    "name": "Meu Show"
+  },
+  "fixtures": [],
+  "pages": {
+    "1": {
+      "name": "Página 1",
+      "scenes": {}
+    },
+    "2": {
+      "name": "Página 2",
+      "scenes": {}
+    },
+    "3": {
+      "name": "Página 3",
+      "scenes": {}
+    },
+    "4": {
+      "name": "Página 4",
+      "scenes": {}
+    },
+    "5": {
+      "name": "Página 5",
+      "scenes": {}
+    },
+    "6": {
+      "name": "Página 6",
+      "scenes": {}
+    },
+    "7": {
+      "name": "Página 7",
+      "scenes": {}
+    },
+    "8": {
+      "name": "Página 8",
+      "scenes": {}
+    },
+    "9": {
+      "name": "Página 9",
+      "scenes": {}
+    },
+    "10": {
+      "name": "Página 10",
+      "scenes": {}
+    }
+  },
+  "page_scripts": {},
+  "macros": [],
+  "scriptLibrary": {
+    "respiracao-azul": {
+      "id": "respiracao-azul",
+      "entry": "respiracao-azul.js",
+      "label": "Respiração azul",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#003399"
+    },
+    "chase-cores": {
+      "id": "chase-cores",
+      "entry": "chase-cores.js",
+      "label": "Chase de cores",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#aa00aa"
+    },
+    "pisca-lados": {
+      "id": "pisca-lados",
+      "entry": "pisca-lados.js",
+      "label": "Pisca lados",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#ffffff"
+    },
+    "movimento-suave": {
+      "id": "movimento-suave",
+      "entry": "movimento-suave.js",
+      "label": "Movimento suave",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#00cccc"
+    },
+    "brut-pulso": {
+      "id": "brut-pulso",
+      "entry": "brut-pulso.js",
+      "label": "Pulso brut",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#ff8800"
+    },
+    "cor-mov-azul": {
+      "id": "cor-mov-azul",
+      "entry": "cor-mov-azul.js",
+      "label": "Moving azul",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#0000cc"
+    },
+    "cor-mov-vermelho": {
+      "id": "cor-mov-vermelho",
+      "entry": "cor-mov-vermelho.js",
+      "label": "Moving vermelho",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#cc0000"
+    },
+    "cor-mov-amarelo": {
+      "id": "cor-mov-amarelo",
+      "entry": "cor-mov-amarelo.js",
+      "label": "Moving amarelo",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#cccc00"
+    },
+    "cor-mov-roxo": {
+      "id": "cor-mov-roxo",
+      "entry": "cor-mov-roxo.js",
+      "label": "Moving roxo",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#aa00aa"
+    },
+    "strobo-mov": {
+      "id": "strobo-mov",
+      "entry": "strobo-mov.js",
+      "label": "Strobo moving",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#ffffff"
+    },
+    "strobo-mov-extra-rapido": {
+      "id": "strobo-mov-extra-rapido",
+      "entry": "strobo-mov-extra-rapido.js",
+      "label": "Strobo moving extra",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#ffffff"
+    },
+    "velocidade-mov-rapida": {
+      "id": "velocidade-mov-rapida",
+      "entry": "velocidade-mov-rapida.js",
+      "label": "Moving rápido",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#00aa00"
+    },
+    "frost-mov": {
+      "id": "frost-mov",
+      "entry": "frost-mov.js",
+      "label": "Frost moving",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#00cccc"
+    },
+    "strobo-ribalta": {
+      "id": "strobo-ribalta",
+      "entry": "strobo-ribalta.js",
+      "label": "Strobo ribalta",
+      "category": "",
+      "speed": "medio",
+      "intensity": "moderado",
+      "status": "estavel",
+      "description": "",
+      "tags": [],
+      "color": "#ffffff"
+    }
+  },
+  "scriptPages": {
+    "pages": [
+      {
+        "id": "page-1",
+        "name": "Página 1",
+        "order": 1,
+        "slots": {
+          "F1": {
+            "type": "script",
+            "id": "respiracao-azul"
+          },
+          "F2": {
+            "type": "script",
+            "id": "chase-cores"
+          },
+          "F3": {
+            "type": "script",
+            "id": "pisca-lados"
+          },
+          "F4": {
+            "type": "script",
+            "id": "movimento-suave"
+          },
+          "F5": {
+            "type": "script",
+            "id": "brut-pulso"
+          }
+        }
+      },
+      {
+        "id": "page-2",
+        "name": "Página 2",
+        "order": 2,
+        "slots": {}
+      },
+      {
+        "id": "page-3",
+        "name": "Página 3",
+        "order": 3,
+        "slots": {}
+      },
+      {
+        "id": "page-4",
+        "name": "Página 4",
+        "order": 4,
+        "slots": {}
+      },
+      {
+        "id": "page-5",
+        "name": "Página 5",
+        "order": 5,
+        "slots": {}
+      },
+      {
+        "id": "page-6",
+        "name": "Página 6",
+        "order": 6,
+        "slots": {}
+      }
+    ]
+  },
+  "scriptSchemaVersion": 1
+}

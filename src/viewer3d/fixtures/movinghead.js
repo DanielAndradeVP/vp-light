@@ -259,7 +259,7 @@ export function update(group, channels) {
   if (!headPivot) return;
 
   const colorWheelValue = channels[ch.colorWheel - 1] ?? 0;
-  const fechoLampada = channels[ch.fechoLampada - 1] ?? 0;
+  const fechoLampada = ch.fechoLampada != null ? (channels[ch.fechoLampada - 1] ?? 0) : 255;
   const pan = channels[ch.pan - 1] ?? 0;
   const tilt = channels[ch.tilt - 1] ?? 0;
   // ch.specialRandom existe no show.json mas é ignorado de propósito.

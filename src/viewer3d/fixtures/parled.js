@@ -161,7 +161,8 @@ export function update(group, channels) {
   const ch = group.userData.channels;
   if (!ch) return;
 
-  const dimmer   = channels[ch.dimmer     - 1] ?? 0;
+  // Aparelho sem canal de dimmer: a cor é a própria intensidade.
+  const dimmer   = ch.dimmer      != null ? (channels[ch.dimmer     - 1] ?? 0) : 255;
   const red      = channels[ch.red        - 1] ?? 0;
   const green    = channels[ch.green      - 1] ?? 0;
   const blue     = channels[ch.blue       - 1] ?? 0;

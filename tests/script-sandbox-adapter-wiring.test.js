@@ -7,8 +7,7 @@ import { describe, expect, it } from 'vitest';
 const require = createRequire(import.meta.url);
 const fixtureAdapter = require('../electron/adapter.js');
 
-// electron/main.js nao pode ser importado em teste (require('electron') no topo
-// falha fora do processo Electron real). Este teste le o codigo-fonte como texto
+// A sandbox vive em electron/scriptSandbox.js. Este teste le o codigo-fonte como texto
 // e verifica que toda funcao semantica exportada por adapter.js foi de fato
 // conectada ao objeto `adapter` injetado na sandbox de scripts (buildScriptSandbox).
 // Existe pra nao repetir o achado C8 da auditoria de 24-07-2026: setFocus/setFrost/
@@ -19,11 +18,11 @@ const NOT_SANDBOX_FACING = new Set(['normalizeKey', 'clampDmx']);
 
 describe('sandbox de scripts expõe todas as funções semânticas do adapter', () => {
   it('todo export set*/getCapabilities de adapter.js aparece referenciado dentro de buildScriptSandbox', () => {
-    const mainJsPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'electron', 'main.js');
-    const source = fs.readFileSync(mainJsPath, 'utf-8');
+    const sandboxPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'electron', 'scriptSandbox.js');
+    const source = fs.readFileSync(sandboxPath, 'utf-8');
 
     const start = source.indexOf('function buildScriptSandbox');
-    const end = source.indexOf('\nfunction ', start + 1);
+    const end = source.indexOf('\n  function ', start + 1);
     expect(start).toBeGreaterThan(-1);
     const sandboxBody = source.slice(start, end === -1 ? undefined : end);
 

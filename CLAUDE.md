@@ -85,6 +85,14 @@ Skills atualmente presentes em `.agents/skills/`:
 
 `.agents/skills/desenvolvedor-dmx/` é a fonte de edição (mantenha as duas em sincronia manualmente ao corrigir algo). A cópia foi auditada e corrigida em 2026-07-25 contra o estado real de `shows/vp.show.json` e `electron/` (a doc antiga tinha layouts de ParLed desatualizados de antes de uma migração de schema, fixtures que ficaram `enabled:false` e não estavam documentadas como desabilitadas, um nome de fixture renomeado — `ParLed_Deluxe_9_extra` → `ParLed_Deluxe_10` —, e duas afirmações erradas sobre o runtime: o parâmetro `ctx` não é injetado na sandbox do script, e `compositor.setSceneLock` está ativo, não é no-op/deprecated). Como o show é editado ao vivo durante os eventos, reconfira o catálogo de fixtures se o usuário disser que mudou patch/equipamento.
 
+## Distribuição (instalador Windows)
+
+- `electron/paths.js` é o único lugar que decide caminhos: no repositório vale `shows/` e `scripts/`; instalado, `%USERPROFILE%\VPLight`.
+- `electron/scriptSandbox.js` + `fixtureRules.js` + `fixtureSelect.js`: sandbox e regras compartilhadas entre o app e a CLI.
+- `electron/cli/vpl.js`, `agentActions.js`, `showOps.js`, `controlApi.js`: o que o assistente pode fazer. `electron/outputs/`: Art-Net ou FTDI.
+- `resources/`: o que vai no instalador (show vazio, scripts portáteis, skills do usuário final). **Nunca** colocar ali dados desta igreja.
+- Regras por nome de aparelho valem só sem `profileId`; aparelho novo tem `profileId: 'generic'`.
+
 ## Regras de arquitetura
 
 - Engine DMX roda APENAS em electron/engine/ (main process Node.js)

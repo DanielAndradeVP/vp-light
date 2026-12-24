@@ -25,6 +25,7 @@ import {
 import { update as updateRibalta } from './fixtures/ribalta.js';
 import { update as updateMiniBrut } from './fixtures/minibrut.js';
 import { update as updateFitaLed } from './fixtures/fitaled.js';
+import { isLegacyFixture, layoutPatch, usesLegacyStage } from './patchLayout.js';
 
 
 // Fase 4 — comportamento por tipo de fixture, despachado a partir de
@@ -950,7 +951,38 @@ const FITA_LED_CHANNELS = {
 };
 
 
-function buildFixtures() {
+/** Aparelhos cadastrados que o palco desenhado à mão não cobre. */
+function addPatchFixtures(parent, patch, registry) {
+  const rear = FIXTURE_LAYOUT.q30Rear;
+  for (const item of layoutPatch(patch)) {
+    const { fixture, kind, x, channels } = item;
+    let group;
+    if (kind === 'moving') {
+      group = addMovingHead(parent, fixture.id, fixture.name, x, rear.yMoving, rear.zMoving, 'moving_head_beam');
+      group.userData.colorWheel = buildMovingHeadColorWheel(fixture.adapters?.color);
+    } else if (kind === 'ribalta') {
+      group = addRibalta(parent, fixture.id, fixture.name, x, rear.yRibalta, rear.zRibalta);
+    } else if (kind === 'brut') {
+      group = addMiniBrut(parent, fixture.id, fixture.name, x, FIXTURE_LAYOUT.miniBrutFront.y, FIXTURE_LAYOUT.miniBrutFront.z);
+    } else if (kind === 'fita') {
+      group = addAltarFrontLedStrip(parent, fixture.id, fixture.name);
+    } else {
+      group = addParLed(parent, fixture.id, fixture.name, x, rear.yParLed, rear.zParLed);
+    }
+    group.userData.channels = channels;
+    registry[fixture.id] = group;
+  }
+}
+
+function buildFixtures(patch) {
+  if (!usesLegacyStage(patch)) {
+    const fixtures = new THREE.Group();
+    fixtures.name = 'fixtures';
+    const registry = {};
+    addPatchFixtures(fixtures, patch, registry);
+    return { group: fixtures, registry };
+  }
+
   const fixtures = new THREE.Group();
   fixtures.name = 'fixtures';
   const registry = {};
@@ -1049,6 +1081,9 @@ function buildFixtures() {
   );
 
   register(fitaLed);
+
+  // Aparelhos acrescentados depois ao rig original entram pelo cadastro.
+  addPatchFixtures(fixtures, (patch || []).filter(f => !isLegacyFixture(f) && f.profileId), registry);
 
   return { group: fixtures, registry };
 }
@@ -1153,8 +1188,23 @@ camera.position.set(0, 2.3, 17);
   scene.add(buildSuspendedGrid());
   scene.add(buildSpeakers());
 
-  const { group: fixturesGroup, registry: fixtures } = buildFixtures();
+  let { group: fixturesGroup, registry: fixtures } = buildFixtures();
   scene.add(fixturesGroup);
+
+  function disposeObject(root) {
+    root.traverse((obj) => {
+      obj.geometry?.dispose();
+      for (const material of [obj.material].flat()) material?.dispose();
+    });
+  }
+
+  /** Redesenha os aparelhos quando o cadastro muda. */
+  function setPatch(patch) {
+    scene.remove(fixturesGroup);
+    disposeObject(fixturesGroup);
+    ({ group: fixturesGroup, registry: fixtures } = buildFixtures(patch));
+    scene.add(fixturesGroup);
+  }
 
   const labelRenderer = new CSS2DRenderer();
   labelRenderer.domElement.style.position = 'absolute';
@@ -1247,7 +1297,8 @@ camera.position.set(0, 2.3, 17);
   }
 
   return {
-    scene, camera, renderer, controls, fixtures, start, handleResize, dispose, setActiveScriptNames,
+    scene, camera, renderer, controls, start, handleResize, dispose, setActiveScriptNames, setPatch,
+    get fixtures() { return fixtures; },
     // Fase 4: Viewer3D.jsx atribui `viewer.dmxUniverseRef = universeRef`
     // exatamente como na Fase 3 — este setter apenas guarda a referência
     // no closure para que renderLoop possa lê-la a cada frame.

@@ -10,16 +10,20 @@
 
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 const chokidar = require('chokidar');
 const crypto = require('crypto');
-const { app, BrowserWindow, ipcMain, dialog, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, nativeImage, shell } = require('electron');
 const { execFile, spawn } = require('child_process');
 
 const universe     = require('./engine/universe');
 const engine       = require('./engine/engine');
 const compositor   = require('./engine/compositor');
 const artnet       = require('./engine/artnet');
+const outputs      = require('./outputs');
+const { resolvePaths } = require('./paths');
+const { installFileLogger } = require('./logger');
+const { prepareUserData } = require('./firstRun');
+const { createAgentHost } = require('./agentHost');
 const dmxBridgeReset = require('./dmxBridgeReset');
 const show         = require('./show');
 const scriptLibraryLogic = require('./scriptLibrary');
@@ -30,7 +34,17 @@ const {
   buildChannelOffsetMap: buildFixtureChannelOffsetMap,
   normalizeShowFixtureOffsets,
 } = require('./fixtureOffsets');
-const fixtureAdapter = require('./adapter');
+const { createScriptRuntime } = require('./scriptSandbox');
+const {
+  normalizeAlias,
+  isFixtureEnabled,
+  isMovingHead,
+  getFixtureAliasCandidates,
+  getFixtureChannelByAlias,
+  getSpeedTarget,
+  isMotorizedRibalta,
+  getManualFunctionValue,
+} = require('./fixtureRules');
 const ribaltaDebug = require('./engine/ribaltaDebug');
 const ribaltaPhysicalCalib = require('./ribaltaPhysicalCalib');
 
@@ -64,7 +78,6 @@ let previewLastError = null;
 let previewSource = null; // { previewId, absPath, label } — para o hot-reload do preview
 
 const isDev = !app.isPackaged;
-const DEFAULT_SHOW = path.join(__dirname, '..', 'shows', 'vp.show.json');
 
 if (process.platform === 'linux') {
   app.commandLine.appendSwitch('class', 'vp-light');
@@ -74,7 +87,36 @@ if (process.platform === 'linux') {
 app.setName('VP Light');
 
 if (process.platform === 'win32') {
-  app.setAppUserModelId('com.vplight.app');
+  app.setAppUserModelId('br.vidaepaz.vplight');
+}
+
+// Duas instâncias disputariam os mesmos aparelhos, cada uma mandando o seu DMX.
+if (!app.requestSingleInstanceLock()) {
+  console.warn('[VP Light] já existe uma instância aberta — encerrando esta.');
+  app.exit(0);
+}
+app.on('second-instance', () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+});
+
+const paths = resolvePaths({
+  isPackaged: app.isPackaged,
+  programRoot: path.join(__dirname, '..'),
+  userDataDir: app.getPath('userData'),
+});
+installFileLogger(paths.logDir);
+const DEFAULT_SHOW = paths.showFile;
+
+try {
+  const prepared = prepareUserData(paths, {
+    execPath: process.execPath,
+    cliScript: path.join(__dirname, 'cli', 'vpl.js'),
+  });
+  if (prepared.backedUp.length) console.log('[first-run] edições preservadas em', paths.backupDir);
+} catch (e) {
+  console.error('[first-run] falha ao preparar a pasta de dados:', e.message);
 }
 
 const iconPath = process.platform === 'win32'
@@ -88,9 +130,9 @@ console.log('[VP Light] iconPath:', iconPath);
 console.log('[VP Light] icon exists:', fs.existsSync(iconPath));
 console.log('[VP Light] icon empty:', appIcon.isEmpty());
 
-const SCRIPTS_DIR = path.join(__dirname, '..', 'scripts');
-if (!fs.existsSync(SCRIPTS_DIR)) fs.mkdirSync(SCRIPTS_DIR);
-const BANCO_DIR = path.join(__dirname, '..', 'banco-de-conhecimento');
+const SCRIPTS_DIR = paths.scriptsDir;
+fs.mkdirSync(SCRIPTS_DIR, { recursive: true });
+const BANCO_DIR = paths.knowledgeDir;
 
 function getVSCodeCandidates() {
   const candidates = ['code', 'code.cmd'];
@@ -378,7 +420,7 @@ ipcMain.handle('artnet:setFrozen', (_, frozen) => {
   // Descongelar: envia o universo atual imediatamente — não espera o próximo tick de 40ms
   // e não zera o buffer (diferente de blackout/restoreState).
   if (wasFrozen && !frozen) {
-    artnet.flushArtDMX(ribaltaPhysicalCalib.getPhysicalUniverseForArtNet(universe.getUniverse()));
+    outputs.flush(ribaltaPhysicalCalib.getPhysicalUniverseForArtNet(universe.getUniverse()));
   }
   return { ok: true, frozen: artnet.isFrozen() };
 });
@@ -424,22 +466,12 @@ ipcMain.handle('custom:speed', (_, fixtureId, value) => {
   if (!isFixtureEnabled(fixture)) return { ok: true, ignored: true };
 
   const speedValue = clampDmxValue(value);
-  if (isMovingHeadBeamSpeedFixture(fixture)) {
-    const speedChannel = getFixtureChannelByAlias(fixture, 'virtual_speed')
-      || getFixtureChannelByAlias(fixture, 'speed');
-    if (!speedChannel) return { ok: false, error: 'virtual_speed channel not found' };
-    interpolator.setSpeed(speedChannel, speedValue);
-    return { ok: true, mode: 'virtual', fixtureId: fixture.id, channel: speedChannel, value: speedValue };
-  }
-
-  if (isRibaltaSpeedFixture(fixture)) {
-    const speedChannel = getFixtureChannelByAlias(fixture, 'speed');
-    if (!speedChannel) return { ok: false, error: 'speed channel not found' };
-    universe.setChannel(speedChannel, speedValue);
-    return { ok: true, mode: 'dmx', fixtureId: fixture.id, channel: speedChannel, value: speedValue };
-  }
-
-  return { ok: false, error: 'custom speed is only available for Moving Head Beam 1/2 and Ribalta_1/2' };
+  const target = getSpeedTarget(fixture);
+  if (!target) return { ok: false, error: 'este aparelho não tem controle de velocidade de movimento' };
+  if (!target.channel) return { ok: false, error: 'speed channel not found' };
+  if (target.mode === 'virtual') interpolator.setSpeed(target.channel, speedValue);
+  else universe.setChannel(target.channel, speedValue);
+  return { ok: true, mode: target.mode, fixtureId: fixture.id, channel: target.channel, value: speedValue };
 });
 
 ipcMain.handle('dmx:blackout', () => {
@@ -697,7 +729,8 @@ function buildMergedShow(showData) {
   for (const [pgId, pgData] of Object.entries(pageScriptMeta)) {
     if (!mergedPageScripts[pgId]) mergedPageScripts[pgId] = {};
     for (const [sceneKey, meta] of Object.entries(pgData)) {
-      mergedPageScripts[pgId][sceneKey] = { name: meta.name, file: meta.file };
+      // Só o nome: o caminho é resolvido na máquina que abre o show.
+      mergedPageScripts[pgId][sceneKey] = { name: meta.name };
     }
   }
 
@@ -749,7 +782,7 @@ function savePageScriptMeta() {
   for (const [pageId, pageData] of Object.entries(pageScriptMeta)) {
     pageScripts[pageId] = {};
     for (const [sceneKey, meta] of Object.entries(pageData)) {
-      pageScripts[pageId][sceneKey] = { name: meta.name, file: meta.file };
+      pageScripts[pageId][sceneKey] = { name: meta.name };
     }
   }
   current.page_scripts = pageScripts;
@@ -836,18 +869,6 @@ function buildInterpolatorConfig() {
   return configs;
 }
 
-// Normaliza um rótulo de canal para comparação: minúsculo, sem acento, sem
-// espaços nas pontas. Alinha com o padrão de aliases do sistema (ASCII).
-function normalizeAlias(label) {
-  return String(label ?? '')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .trim().toLowerCase();
-}
-
-function isFixtureEnabled(fixture) {
-  return fixture?.enabled !== false;
-}
-
 function getFixtureDmxChannels(fixture) {
   if (!fixture) return [];
   const startChannel = Number(fixture.startChannel) || 1;
@@ -920,7 +941,7 @@ function buildMovingHeadSceneLockState(channelMap) {
     if (ch < 1 || ch > 512 || v === 0) continue;
 
     const fixture = findFixtureOwningChannel(ch, fixtures);
-    if (!fixture || getFixtureType(fixture) !== 'moving_head_beam') continue;
+    if (!fixture || !isMovingHead(fixture)) continue;
 
     const aliasNorm = normalizeAlias(getChannelAliasAt(fixture, ch));
     if (!aliasNorm) continue;
@@ -982,8 +1003,8 @@ function applyDmxChannelMap(channelMap, origin = 'apply') {
       if (channelMapHasKey(map, ch)) {
         setDmxChannelRuntime(ch, channelMapGet(map, ch), origin);
         applied.add(ch);
-      } else if (alias === 'function') {
-        setDmxChannelRuntime(ch, 0, `${origin}/function-baseline`);
+      } else if (alias === 'function' && getManualFunctionValue(fixture) !== null) {
+        setDmxChannelRuntime(ch, getManualFunctionValue(fixture), `${origin}/function-baseline`);
         applied.add(ch);
       }
     }
@@ -1016,44 +1037,12 @@ function filterDisabledFixtureScenes(scenesMap) {
   return filteredScenes;
 }
 
-// Resolve o canal DMX real (1-based) de um alias dentro de um fixture do show
-// carregado em memória. Ex.: getFixtureChannel("fixture_123", "strobo") → 2.
-// Retorna null se o fixture não existir ou o alias não estiver mapeado.
 function clampDmxValue(value) {
   return Math.max(0, Math.min(255, Math.round(Number(value) || 0)));
 }
 
-function getShowFixture(fixtureIdOrName) {
-  const current = show.getShow();
-  const target = String(fixtureIdOrName ?? '');
-  const normalizedTarget = normalizeAlias(target);
-  return current?.fixtures?.find(fixture =>
-    fixture.id === target || normalizeAlias(fixture.name) === normalizedTarget
-  ) || null;
-}
-
-function getFixtureType(fixture) {
-  return normalizeAlias(fixture?.fixtureType || fixture?.type);
-}
-
-function isMovingHeadBeamSpeedFixture(fixture) {
-  const name = normalizeAlias(fixture?.name);
-  return getFixtureType(fixture) === 'moving_head_beam'
-    && (name === 'moving head beam 1' || name === 'moving head beam 2');
-}
-
-function isRibaltaSpeedFixture(fixture) {
-  const name = normalizeAlias(fixture?.name);
-  return getFixtureType(fixture) === 'ribalta'
-    && (name === 'ribalta_1' || name === 'ribalta_2');
-}
-
-function isMotorizedRibaltaFixture(fixture) {
-  return isRibaltaSpeedFixture(fixture);
-}
-
 function getMotorizedRibaltaFixtures() {
-  return (show.getShow()?.fixtures || []).filter(f => isFixtureEnabled(f) && isMotorizedRibaltaFixture(f));
+  return (show.getShow()?.fixtures || []).filter(f => isFixtureEnabled(f) && isMotorizedRibalta(f));
 }
 
 function channelMapHasKey(map, ch) {
@@ -1065,188 +1054,18 @@ function channelMapGet(map, ch) {
   return map[ch] ?? map[String(ch)];
 }
 
-function getFixtureChannelByAlias(fixture, alias) {
-  if (!fixture || !Array.isArray(fixture.channels)) return null;
-  const target = normalizeAlias(alias);
-  const aliases = getFixtureAliasCandidates(fixture, target);
-  const index = fixture.channels.findIndex(ch => aliases.includes(normalizeAlias(ch)));
-  return index === -1 ? null : (Number(fixture.startChannel) || 1) + index;
-}
-
-function getFixtureAliasCandidates(fixture, target) {
-  if (getFixtureType(fixture) !== 'moving_head_beam') return [target];
-  const fallbacks = {
-    dimmer: ['dimmer', 'fecho_lampada'],
-    speed: ['speed', 'virtual_speed'],
-    prism: ['prism', 'prism_1'],
-    gobo: ['gobo', 'gobo_wheel'],
-    strobo_dimmer: ['strobo_dimmer', 'strobo'],
-  };
-  return fallbacks[target] || [target];
-}
-
-// Resolve o canal DMX real (1-based) de um alias dentro de um fixture do show.
-function getFixtureChannel(fixtureId, alias) {
-  const fixture = getShowFixture(fixtureId);
-  if (!fixture || !isFixtureEnabled(fixture)) return null;
-  return getFixtureChannelByAlias(fixture, alias);
-}
-
-function resolveAdapterValue(fixtureId, alias, adapterKey, logicalValue) {
-  return fixtureAdapter.resolve(
-    getShowFixture,
-    getFixtureChannelByAlias,
-    isFixtureEnabled,
-    fixtureId,
-    alias,
-    adapterKey,
-    logicalValue,
-  );
-}
-
-// API exposta na sandbox de scripts ao lado de SetChannel e getChannel.
-// `isLocked`: padrão = scene-lock da cena ao vivo. O Playground 3D passa () => false,
-// porque o preview é puro (não mistura com a cena do palco).
-function buildScriptSandbox(buffer, touched, controlledMask, { isLocked = compositor.isSceneLockedChannel } = {}) {
-  const SetChannel = (ch, val) => {
-    if (isLocked(ch)) return;
-    if (ch < 1 || ch > 512) return;
-    const idx = ch - 1;
-    buffer[idx] = Math.max(0, Math.min(255, Math.round(Number(val))));
-    touched[idx] = 1;
-    if (controlledMask) controlledMask[idx] = 1;
-  };
-  const getChannel = (fixtureId, alias) => getFixtureChannel(fixtureId, alias);
-  // Dependencias injetadas na API semantica do adapter (Checkpoint 2/3 do
-  // adapter semantico) — reusa exatamente a mesma resolucao de fixture/canal
-  // e a mesma SetChannel desta camada, sem duplicar offset/calibracao/
-  // interpolador (tudo isso ja acontece depois, no compositor/universe).
-  const semanticDeps = {
-    getFixture: getShowFixture,
-    getChannelByAlias: getFixtureChannelByAlias,
-    isEnabled: isFixtureEnabled,
-    writeChannel: SetChannel,
-  };
-  const adapter = {
-    resolve: (fixtureId, alias, adapterKey, logicalValue) =>
-      resolveAdapterValue(fixtureId, alias, adapterKey, logicalValue),
-    setColor: (fixtureId, colorName) =>
-      fixtureAdapter.setColor(semanticDeps, fixtureId, colorName),
-    setDimmer: (fixtureId, intensity) =>
-      fixtureAdapter.setDimmer(semanticDeps, fixtureId, intensity),
-    setMovementSpeed: (fixtureId, speed) =>
-      fixtureAdapter.setMovementSpeed(semanticDeps, fixtureId, speed),
-    setPanTilt: (fixtureId, panTilt) =>
-      fixtureAdapter.setPanTilt(semanticDeps, fixtureId, panTilt),
-    setStrobe: (fixtureId, intent) =>
-      fixtureAdapter.setStrobe(semanticDeps, fixtureId, intent),
-    setPrism: (fixtureId, intent) =>
-      fixtureAdapter.setPrism(semanticDeps, fixtureId, intent),
-    setGobo: (fixtureId, value) =>
-      fixtureAdapter.setGobo(semanticDeps, fixtureId, value),
-    setFocus: (fixtureId, intent) =>
-      fixtureAdapter.setFocus(semanticDeps, fixtureId, intent),
-    setFrost: (fixtureId, intent) =>
-      fixtureAdapter.setFrost(semanticDeps, fixtureId, intent),
-    setPrismRotation: (fixtureId, intent) =>
-      fixtureAdapter.setPrismRotation(semanticDeps, fixtureId, intent),
-    getCapabilities: (fixtureId) =>
-      fixtureAdapter.getCapabilities(semanticDeps, fixtureId),
-  };
-  return { SetChannel, getChannel, adapter };
-}
-
-const MOV_PADRAO_PRESET = path.join(SCRIPTS_DIR, 'mov-preset.js');
-const FIRE_BASE_PRESET = path.join(SCRIPTS_DIR, 'fire-base.js');
-
-/** Scripts mov-* (exceto mov-preset.js) concatenam o preset antes de compilar. */
-function scriptPrependsMovPreset(filePath) {
-  const base = path.basename(filePath);
-  if (base === 'mov-preset.js') return false;
-  return base.startsWith('mov-') && base.endsWith('.js');
-}
-
-/** Scripts fire-* (exceto fire-base.js) concatenam a biblioteca fire-base antes de compilar. */
-function scriptPrependsFireBase(filePath) {
-  const base = path.basename(filePath);
-  if (base === 'fire-base.js') return false;
-  return base.startsWith('fire-') && base.endsWith('.js');
-}
-
-function readScriptCode(filePath) {
-  let code = fs.readFileSync(filePath, 'utf-8');
-  if (scriptPrependsMovPreset(filePath)) {
-    if (fs.existsSync(MOV_PADRAO_PRESET)) {
-      code = fs.readFileSync(MOV_PADRAO_PRESET, 'utf-8') + '\n\n' + code;
-    }
-  } else if (scriptPrependsFireBase(filePath)) {
-    if (fs.existsSync(FIRE_BASE_PRESET)) {
-      code = fs.readFileSync(FIRE_BASE_PRESET, 'utf-8') + '\n\n' + code;
-    }
-  }
-  return code;
-}
-
-// Orçamento de execução por hook de script, em ms. O frame do engine tem 40ms
-// (25fps) — 30ms deixa margem pro resto do trabalho do frame (interpolador,
-// compositor, Art-Net). Protege contra `while(true)`/recursão infinita num
-// script de usuário: `vm` interrompe JS síncrono nos back-edges de loop e em
-// chamadas de função (não interrompe uma única chamada nativa bloqueante, mas
-// scripts só chamam SetChannel/getChannel/adapter, tudo síncrono e não-bloqueante).
-const SCRIPT_HOOK_TIMEOUT_MS = 30;
-// Scripts reutilizáveis só pra invocar o hook já definido no contexto — o timeout
-// se aplica à chamada em si, não só à definição inicial do script.
-const CALL_ON_START = new vm.Script('OnStart();', { filename: 'vp-light:call-onstart.js' });
-const CALL_ON_EXECUTE = new vm.Script('OnExecute();', { filename: 'vp-light:call-onexecute.js' });
-const CALL_ON_TERMINATE = new vm.Script('OnTerminate();', { filename: 'vp-light:call-onterminate.js' });
-
-function compileScriptContext(code, buffer, touched, controlledMask, sandboxOptions) {
-  const { SetChannel, getChannel, adapter } = buildScriptSandbox(buffer, touched, controlledMask, sandboxOptions);
-  const context = vm.createContext({ SetChannel, getChannel, adapter });
-  const definitionScript = new vm.Script(code, { filename: 'vp-light:script.js' });
-  definitionScript.runInContext(context, { timeout: SCRIPT_HOOK_TIMEOUT_MS });
-
-  const ctx = {};
-  ctx.OnStart = typeof context.OnStart === 'function'
-    ? () => CALL_ON_START.runInContext(context, { timeout: SCRIPT_HOOK_TIMEOUT_MS })
-    : null;
-  ctx.OnExecute = typeof context.OnExecute === 'function'
-    ? () => CALL_ON_EXECUTE.runInContext(context, { timeout: SCRIPT_HOOK_TIMEOUT_MS })
-    : null;
-  ctx.OnTerminate = typeof context.OnTerminate === 'function'
-    ? () => CALL_ON_TERMINATE.runInContext(context, { timeout: SCRIPT_HOOK_TIMEOUT_MS })
-    : null;
-  return ctx;
-}
-
-function checkScriptCompileError(file) {
-  try {
-    const code = readScriptCode(file);
-    // Construído, mas nunca invocado: detecta apenas erros de sintaxe.
-    new Function('SetChannel', 'getChannel', 'adapter', 'ctx', `
-    ${code}
-    ctx.OnStart = typeof OnStart === 'function' ? OnStart : null;
-    ctx.OnExecute = typeof OnExecute === 'function' ? OnExecute : null;
-    ctx.OnTerminate = typeof OnTerminate === 'function' ? OnTerminate : null;
-  `);
-    return null;
-  } catch (e) {
-    return e.message;
-  }
-}
-
-// Compila um arquivo de script numa CAMADA { buffer, touched, context } pronta para o compositor.
-// SetChannel escreve no buffer da camada (guards aplicados na composição). Lança se o arquivo
-// não existir ou não compilar. Reutilizado pelas macros (factory por passo).
-function compileLayer(filePath) {
-  const code = readScriptCode(filePath);
-  const buffer = new Uint8Array(512);
-  const touched = new Uint8Array(512);
-  const controlledMask = new Uint8Array(512);
-  const ctx = compileScriptContext(code, buffer, touched, controlledMask);
-  if (typeof ctx.OnStart === 'function') { try { ctx.OnStart(); } catch (e) {} }
-  return { buffer, touched, controlledMask, context: ctx };
-}
+const {
+  getShowFixture,
+  getFixtureChannel,
+  readScriptCode,
+  compileScriptContext,
+  checkScriptCompileError,
+  compileLayer,
+} = createScriptRuntime({
+  getShow: () => show.getShow(),
+  scriptsDir: SCRIPTS_DIR,
+  isLocked: compositor.isSceneLockedChannel,
+});
 
 ipcMain.handle('script:create', async (_, pageId, fkey, name, options = {}) => {
   if (!show.isSafeRelativeEntry(`${name}.js`)) {
@@ -2105,7 +1924,7 @@ async function stopScriptsWatch() {
 // LIGA/DESLIGA CALIBRAÇÃO FÍSICA DE TILT DAS RIBALTAS (via tools/ribalta-calib.js)
 // ─────────────────────────────────────────────────────────────
 
-const RIBALTA_CALIB_STATE_PATH = path.join(__dirname, 'ribalta-calib-state.json');
+const RIBALTA_CALIB_STATE_PATH = paths.calibStateFile;
 let ribaltaCalibWatcher = null;
 
 function applyRibaltaCalibStateFromDisk() {
@@ -2378,7 +2197,7 @@ ipcMain.handle('macro:status', () => compositor.getActiveMacroStatus());
 // IPC HANDLERS — FIXTURES
 // ─────────────────────────────────────────────────────────────
 
-const FIXTURE_TEMPLATE_PATH = path.join(__dirname, '..', 'shows', 'fixture_template.json');
+const FIXTURE_TEMPLATE_PATH = paths.fixtureTemplate;
 
 const FIXTURE_TEMPLATE_DEFAULT = JSON.stringify({
   id: 'fixture_novo',
@@ -2410,7 +2229,38 @@ ipcMain.handle('fixture:openTemplate', async () => {
 // INICIALIZAÇÃO
 // ─────────────────────────────────────────────────────────────
 
+// ─── ASSISTENTE (CLI `vpl`) e estado do setup ────────────────────────────────
+const agentHost = createAgentHost({
+  paths,
+  getShow: () => show.getShow(),
+  showPath: () => show.getShowPath(),
+  saveShow: (data) => show.saveShow(data),
+  reload: (change) => {
+    loadPageScriptMeta();
+    // Reconfigurar offsets/interpolador recentraliza os moving heads.
+    if (change.fixtures) initializeOffsets();
+    emitScriptsChanged();
+    for (const win of [mainWindow, viewer3DWindow]) {
+      if (win && !win.isDestroyed()) win.webContents.send('show:changed', show.getShow(), change);
+    }
+  },
+  scriptExists: (entry) => fs.existsSync(path.join(SCRIPTS_DIR, entry)),
+  stopAllScripts: (reason) => { stopAllRunningScripts(reason); emitScriptsChanged(); },
+  onChange: () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('setup:changed', agentHost.state());
+  },
+});
+
+ipcMain.handle('setup:get', () => agentHost.state());
+ipcMain.handle('setup:setConfigMode', (_, enabled) => agentHost.setConfigMode(enabled));
+ipcMain.handle('setup:openFolder', async (_, which) => {
+  const target = which === 'logs' ? paths.logDir : paths.dataDir;
+  const error = await shell.openPath(target);
+  return error ? { ok: false, error } : { ok: true };
+});
+
 app.whenReady().then(() => {
+  agentHost.initOutput();
   createWindow();
 
   if (fs.existsSync(DEFAULT_SHOW)) {
@@ -2419,9 +2269,12 @@ app.whenReady().then(() => {
       console.log('[main] show padrao carregado');
       loadPageScriptMeta(); loadMacros();
       initializeOffsets();
-      const startupChannels = show.getStartupChannels();
-      Object.entries(startupChannels).forEach(([ch, value]) => universe.setChannel(Number(ch), value));
-      applyDefaultStartupScene();
+      // Rig ainda não validado: nada acende sozinho.
+      if (agentHost.isReady()) {
+        const startupChannels = show.getStartupChannels();
+        Object.entries(startupChannels).forEach(([ch, value]) => universe.setChannel(Number(ch), value));
+        applyDefaultStartupScene();
+      }
       console.log('[main] scripts na biblioteca:', Object.keys(show.getShow()?.scriptLibrary || {}).length);
     } catch (e) {
       console.warn('[main] falha ao carregar show padrao:', e.message);
@@ -2446,12 +2299,14 @@ app.whenReady().then(() => {
 
   startScriptsWatch();
   startRibaltaCalibWatch();
+  agentHost.start().catch(e => console.error('[agente] API local indisponível:', e.message));
 });
 
 app.on('window-all-closed', async () => {
   await stopScriptsWatch();
   if (ribaltaCalibWatcher) { try { await ribaltaCalibWatcher.close(); } catch (_) {} ribaltaCalibWatcher = null; }
   engine.stop();
+  await agentHost.close();
   app.quit();
 });
 

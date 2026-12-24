@@ -253,7 +253,7 @@ export function update(group, channels) {
   const ch = group.userData.channels;
   if (!ch) return;
 
-  const dimmer = channels[ch.dimmer - 1] ?? 0;
+  const dimmer = ch.dimmer != null ? (channels[ch.dimmer - 1] ?? 0) : 255;
   let dimmerT = Math.max(0, Math.min(255, dimmer)) / 255;
 
   const stroboDmx = ch.strobo != null ? (channels[ch.strobo - 1] ?? 0) : 0;

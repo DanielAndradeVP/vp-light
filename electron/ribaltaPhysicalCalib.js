@@ -79,8 +79,8 @@ const PHYSICAL_TILT_CALIBRATION = {
   ribalta_2: { gain: 1, offset: -20, knee: 40 },
 };
 const _ARTNET_BUFFER = new Uint8Array(512);
-/** @type {Record<number, string>} canal DMX tilt → chave de calibracao */
-let _tiltChannelToCalibKey = {};
+/** @type {Record<number, {key: string, cal: object}>} canal DMX tilt → calibracao */
+let _tiltChannels = {};
 /** Liga/desliga a camada inteira (as duas ribaltas juntas). Default: ativa. */
 let _enabled = true;
 
@@ -109,8 +109,10 @@ function isMotorizedRibaltaName(name) {
  * @param {number} logicalValue
  */
 function mapLogicalToPhysicalTilt(calibKey, logicalValue) {
-  const key = normalizeAlias(calibKey);
-  const cal = PHYSICAL_TILT_CALIBRATION[key];
+  return applyCalibration(PHYSICAL_TILT_CALIBRATION[normalizeAlias(calibKey)], logicalValue);
+}
+
+function applyCalibration(cal, logicalValue) {
   const logical = clamp255(logicalValue);
   if (!cal) return logical;
 
@@ -162,27 +164,23 @@ function calibratePhysicalTilt(fixtureIdOrName, logicalValue) {
  * @param {(fx: object) => boolean} [isFixtureEnabled]
  */
 function configureFromFixtures(fixtures, isFixtureEnabled = () => true) {
-  _tiltChannelToCalibKey = {};
+  _tiltChannels = {};
 
   for (const fixture of fixtures || []) {
     if (!isFixtureEnabled(fixture)) continue;
-    if (normalizeAlias(fixture.fixtureType) !== 'ribalta') continue;
-    if (!isMotorizedRibaltaName(fixture.name)) continue;
-
-    const calibKey = normalizeAlias(fixture.name);
-    if (!PHYSICAL_TILT_CALIBRATION[calibKey]) continue;
+    const found = calibrationFor(fixture);
+    if (!found) continue;
 
     const start = Number(fixture.startChannel) || 1;
     const channels = Array.isArray(fixture.channels) ? fixture.channels : [];
     const tiltIndex = channels.findIndex(alias => normalizeAlias(alias) === 'tilt');
     if (tiltIndex < 0) continue;
 
-    _tiltChannelToCalibKey[start + tiltIndex] = calibKey;
+    _tiltChannels[start + tiltIndex] = found;
   }
 
-  const mapped = Object.entries(_tiltChannelToCalibKey)
-    .map(([ch, key]) => {
-      const cal = PHYSICAL_TILT_CALIBRATION[key];
+  const mapped = Object.entries(_tiltChannels)
+    .map(([ch, { key, cal }]) => {
       const d = Math.abs(Number(cal.offset) || 0);
       const knee = Number.isFinite(Number(cal.knee)) ? Number(cal.knee) : 2 * d;
       const gain = Number.isFinite(Number(cal.gain)) ? Number(cal.gain) : 1;
@@ -190,6 +188,20 @@ function configureFromFixtures(fixtures, isFixtureEnabled = () => true) {
     })
     .join(', ');
   console.log(`[ribaltaPhysicalCalib] canais tilt: ${mapped || '(nenhum)'}`);
+}
+
+/**
+ * `fixture.tiltCalibration` vale para qualquer aparelho. A tabela por nome e
+ * legado do rig original: aparelhos com profileId (todos os novos) nunca a herdam.
+ */
+function calibrationFor(fixture) {
+  if (fixture.tiltCalibration) return { key: fixture.name || fixture.id, cal: fixture.tiltCalibration };
+  if (fixture.profileId) return null;
+  if (normalizeAlias(fixture.fixtureType) !== 'ribalta') return null;
+  if (!isMotorizedRibaltaName(fixture.name)) return null;
+  const key = normalizeAlias(fixture.name);
+  const cal = PHYSICAL_TILT_CALIBRATION[key];
+  return cal ? { key, cal } : null;
 }
 
 /**
@@ -201,16 +213,16 @@ function configureFromFixtures(fixtures, isFixtureEnabled = () => true) {
 function getPhysicalUniverseForArtNet(logicalBuffer) {
   _ARTNET_BUFFER.set(logicalBuffer);
   if (!_enabled) return _ARTNET_BUFFER;
-  for (const [channel, calibKey] of Object.entries(_tiltChannelToCalibKey)) {
+  for (const [channel, { cal }] of Object.entries(_tiltChannels)) {
     const idx = Number(channel) - 1;
     if (idx < 0 || idx >= 512) continue;
-    _ARTNET_BUFFER[idx] = mapLogicalToPhysicalTilt(calibKey, logicalBuffer[idx]);
+    _ARTNET_BUFFER[idx] = applyCalibration(cal, logicalBuffer[idx]);
   }
   return _ARTNET_BUFFER;
 }
 
 function getTiltChannelMap() {
-  return { ..._tiltChannelToCalibKey };
+  return Object.fromEntries(Object.entries(_tiltChannels).map(([ch, { key }]) => [ch, key]));
 }
 
 /** Liga/desliga a calibracao fisica de tilt das duas ribaltas (sempre as duas juntas). */

@@ -1,7 +1,7 @@
 /**
  * showStore.js — Estado global do show no renderer
  */
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { EMPTY_SCRIPT_LIBRARY_SNAPSHOT } from './scriptPagesSelectors.js';
 
 const ShowContext = createContext(null);
@@ -178,6 +178,18 @@ export function ShowProvider({ children }) {
     init();
   }, []);
 
+  // O assistente alterou o show no processo principal: a tela adota a versão nova,
+  // senão o próximo "salvar" desfaria a mudança.
+  // Se os aparelhos não mudaram, a cena no ar não é reaplicada (reaplicar apaga
+  // ajustes manuais e desfaria um blackout intencional).
+  const keepOutputRef = useRef(null);
+  useEffect(() => window.vp.onShowChanged?.((data, change) => {
+    if (!data) return;
+    const next = normalizeShowFixturePositions(normalizeShowPages(data));
+    if (!change?.fixtures) keepOutputRef.current = next;
+    setShow(next);
+  }), []);
+
   useEffect(() => {
     let alive = true;
     window.vp.scriptLibraryList?.().then(res => {
@@ -224,7 +236,9 @@ export function ShowProvider({ children }) {
   }, [refreshScriptLibrarySnapshot]);
 
   const addFixture = useCallback((fixture) => {
-    setShow(prev => ({ ...prev, fixtures: [...prev.fixtures, fixture] }));
+    // Aparelho novo é tratado pelo próprio cadastro (perfil deduzido dos canais),
+    // nunca pelas regras por nome do rig original.
+    setShow(prev => ({ ...prev, fixtures: [...prev.fixtures, { profileId: 'generic', ...fixture }] }));
   }, []);
 
   const updateFixture = useCallback((id, data) => {
@@ -361,6 +375,7 @@ export function ShowProvider({ children }) {
       removeScriptPage, associateScript, moveScript, unassignScript,
     }}>
       <SceneDmxSync
+        keepOutputRef={keepOutputRef}
         activeScenes={activeScenes}
         show={show}
         currentPage={currentPage}
@@ -372,8 +387,12 @@ export function ShowProvider({ children }) {
 }
 
 /** Único ponto de restoreState para cenas ativas (Main, PainelOperacao, troca de página). */
-function SceneDmxSync({ activeScenes, show, currentPage, disabledFixtureChannels }) {
+function SceneDmxSync({ activeScenes, show, currentPage, disabledFixtureChannels, keepOutputRef }) {
   useEffect(() => {
+    if (keepOutputRef.current === show) {
+      keepOutputRef.current = null;
+      return undefined;
+    }
     const merged = {};
     const scenesMap = {};
 

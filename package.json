@@ -13,41 +13,72 @@
     "setup:linux-icon": "node tools/setup-linux-desktop-icon.js",
     "setup:linux-app": "node tools/setup-linux-app.js",
     "setup:windows-app": "powershell -ExecutionPolicy Bypass -File tools/setup-windows-app.ps1",
+    "vpl": "node electron/cli/vpl.js",
     "reset-dmx": "bash tools/reset-dmx.sh",
     "build": "vite build && electron-builder",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:win": "vite build && electron-builder --win --publish never"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.2.0",
     "concurrently": "^8.2.0",
     "electron": "^33.4.11",
     "electron-builder": "^24.9.1",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "three": "^0.160.0",
     "vite": "^5.0.0",
     "vitest": "^2.1.9",
     "wait-on": "^7.2.0"
   },
   "dependencies": {
-    "chokidar": "^3.6.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "three": "^0.160.0"
+    "chokidar": "^3.6.0"
   },
   "build": {
     "appId": "br.vidaepaz.vplight",
-    "productName": "vp-light",
+    "productName": "VP Light",
+    "artifactName": "VPLight-Setup-${version}.${ext}",
+    "directories": {
+      "output": "release"
+    },
     "files": [
       "electron/**/*",
       "dist/**/*",
-      "shows/**/*",
-      "scripts/**/*",
-      "assets/icons/**/*"
+      "assets/icons/**/*",
+      "!electron/ribalta-calib-state.json"
     ],
+    "extraResources": [
+      {
+        "from": "resources/defaults",
+        "to": "defaults"
+      },
+      {
+        "from": "resources/workspace-template",
+        "to": "workspace-template"
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/ftdi-d2xx/**/*"
+    ],
+    "npmRebuild": false,
     "win": {
       "target": "nsis",
       "icon": "assets/icons/icon.ico"
     },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "VP Light",
+      "deleteAppDataOnUninstall": false
+    },
     "linux": {
       "icon": "assets/icons/icon.png"
     }
+  },
+  "optionalDependencies": {
+    "ftdi-d2xx": "1.3.1"
   }
 }

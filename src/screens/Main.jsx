@@ -953,13 +953,19 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
     erroredScriptIdsRef.current = currentErrored;
   }, [scriptLibrarySnapshot]);
 
+  // Grupos do banco de conhecimento, com os aparelhos que este show realmente tem.
   const FIXTURE_GROUPS = [
-    { key: 'par-led',  label: 'Par LEDs',      fixtures: ['ParLed_Deluxe_1','ParLed_Deluxe_2','ParLed_Deluxe_3','ParLed_Deluxe_5','ParLed_Deluxe_6','ParLed_Deluxe_7','ParLed_Deluxe_8','ParLed_Deluxe_9'] },
-    { key: 'ribalta',  label: 'Ribaltas',       fixtures: ['Ribalta_1','Ribalta_2'] },
-    { key: 'moving',   label: 'Moving Heads',   fixtures: ['Moving_01','Moving_07','Moving_08','Moving_Wosh_01','Moving_Wosh_2'] },
-    { key: 'brut',     label: 'Bruts',          fixtures: ['Mini_Brut_01','Mini_Brut_02','Mini_Brut_03','Mini_Brut_04'] },
-    { key: 'fita-led', label: 'Fita LED',       fixtures: ['Fita_Led'] },
-  ];
+    { key: 'par-led',  label: 'Par LEDs',     types: ['par_led'] },
+    { key: 'ribalta',  label: 'Ribaltas',     types: ['ribalta', 'ribalta_rgb_static'] },
+    { key: 'moving',   label: 'Moving Heads', types: ['moving_head_beam', 'moving_head', 'moving_head_wash', 'moving_head_spot'] },
+    { key: 'brut',     label: 'Bruts',        types: ['mini_brut'] },
+    { key: 'fita-led', label: 'Fita LED',     types: ['fita_led'] },
+  ].map(group => ({
+    ...group,
+    fixtures: (show.fixtures || [])
+      .filter(f => f.enabled !== false && group.types.includes(String(f.fixtureType || f.type || '').toLowerCase()))
+      .map(f => f.name),
+  })).filter(group => group.fixtures.length > 0);
   const currentPageNumber = Math.max(1, Number.parseInt(currentPage, 10) || 1);
   const currentPageId = String(currentPageNumber);
 
@@ -1638,6 +1644,7 @@ export default function Main({ onOpenFixtures, onOpenPainel }) {
   }
 
   function isAutoAllOnRibalta(fixture) {
+    if (fixture?.profileId) return false; // regra por nome: só o rig original
     const fixtureName = String(fixture?.name || '').toLowerCase().replace(/\s+/g, '_');
     return fixtureName === 'ribalta_1' || fixtureName === 'ribalta_2';
   }
