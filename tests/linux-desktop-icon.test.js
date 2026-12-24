@@ -14,7 +14,8 @@ afterEach(() => {
   }
 });
 
-describe('icone do launcher Linux', () => {
+// Scripts de atalho do Linux: não se aplicam ao Windows.
+describe.skipIf(process.platform === 'win32')('icone do launcher Linux', () => {
   it('instala o icone no tema hicolor e usa o nome estavel no .desktop', () => {
     const {
       buildDesktopEntry,
