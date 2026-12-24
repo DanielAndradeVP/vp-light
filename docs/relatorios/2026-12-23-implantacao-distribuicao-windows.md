@@ -27,9 +27,9 @@ Ramo `feat/distribuicao-windows`, sobre `b2c3afc`. Plano de origem:
 
 ## Não verificado
 
-- **Instalador Windows: não foi gerado.** Este PC não tem como; o workflow
-  `windows-installer.yml` gera quando o ramo for enviado ao GitHub.
-- Nada foi testado em Windows.
+- O instalador foi gerado no GitHub Actions e publicado como teste
+  (`v1.0.0-teste.1`), mas **nunca foi instalado nem aberto com janela num Windows**.
+  No Windows rodaram os testes e o `vpl doctor` do programa empacotado.
 - Saída FTDI: só com conversor simulado.
 - Interface (aviso, botão, 3D de rig novo): compila, mas não foi vista na tela. O modo
   sem janela do Electron cai neste computador, mesmo com um app vazio.
